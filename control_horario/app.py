@@ -57,9 +57,9 @@ def read_report(upload):
     out = pd.DataFrame()
     out["fecha_hora"] = pd.to_datetime(raw[mapping["time"]], errors="coerce", dayfirst=True)
     out["id"] = raw[mapping["user_id"]].map(employee_id) if mapping["user_id"] else ""
-    first = raw[mapping["name"]].fillna("").astype(str).str.strip() if mapping["name"] else ""
-    last = raw[mapping["surname"]].fillna("").astype(str).str.strip() if mapping["surname"] else ""
-    out["empleado"] = (first + " " + last).str.strip() if isinstance(first, pd.Series) else ""
+    first = raw[mapping["name"]].fillna("").astype(str).str.strip() if mapping["name"] else pd.Series("", index=raw.index)
+    last = raw[mapping["surname"]].fillna("").astype(str).str.strip() if mapping["surname"] else pd.Series("", index=raw.index)
+    out["empleado"] = (first + " " + last).str.strip()
     out["estado"] = raw[mapping["status"]].fillna("").astype(str).str.strip()
     out["notas"] = raw[mapping["notes"]].fillna("").astype(str).str.strip() if mapping["notes"] else ""
     out["fila_origen"] = range(2, len(out) + 2)
