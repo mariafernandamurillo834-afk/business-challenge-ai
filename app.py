@@ -4,6 +4,7 @@ from agentes.analista import resumir_datos
 from agentes.auditor import revisar_datos
 from agentes.simulador import analizar_empresa, crear_reto, simular_consecuencia
 from agentes.evaluador import evaluar_respuestas, PREGUNTAS
+from agentes.asistente import responder_duda
 
 st.set_page_config(page_title="BUSINESS CHALLENGE AI", page_icon="📊", layout="wide")
 
@@ -203,6 +204,22 @@ if st.session_state.reto:
         st.caption("Primero aplica una decisión para desbloquear la simulación de consecuencias y la trivia.")
 else:
     st.caption("Carga un archivo y genera el desafío para comenzar. El reto se adapta a los indicadores que el sistema pueda reconocer.")
+
+
+st.divider()
+st.header("💬 7. Asistente gratuito de dudas")
+st.caption("Resuelve preguntas frecuentes sobre el simulador y los indicadores. Funciona sin API Key ni servicios de pago.")
+if "chat_dudas" not in st.session_state:
+    st.session_state.chat_dudas = []
+for mensaje in st.session_state.chat_dudas:
+    with st.chat_message(mensaje["role"]):
+        st.markdown(mensaje["content"])
+pregunta_chat = st.chat_input("Escribe tu duda sobre el simulador...", key="chat_dudas_input")
+if pregunta_chat:
+    st.session_state.chat_dudas.append({"role": "user", "content": pregunta_chat})
+    respuesta_chat = responder_duda(pregunta_chat, df=df, metrics=metrics, rol=rol)
+    st.session_state.chat_dudas.append({"role": "assistant", "content": respuesta_chat})
+    st.rerun()
 
 st.divider()
 st.caption("BUSINESS CHALLENGE AI · Simulador académico de decisiones empresariales. Los impactos proyectados son escenarios didácticos y no constituyen asesoría profesional.")
