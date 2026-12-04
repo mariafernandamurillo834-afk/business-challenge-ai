@@ -150,125 +150,92 @@ if st.session_state.reto:
         st.warning("Las variaciones son supuestos pedagógicos del simulador para comparar alternativas. No son predicciones de mercado ni cambios reales en los datos originales.")
 
         st.divider()
-        st.header("5. Reto Directivo: Decide y Gana")
-        st.write("En lugar de responder preguntas teóricas, enfrenta situaciones reales de gestión. Elige una estrategia para cada caso y observa la retroalimentación sobre sus posibles impactos.")
-        retos_decision = [
-            {
-                "titulo": "Ronda 1 · Rentabilidad bajo presión",
-                "situacion": "Los costos aumentaron y el margen de utilidad está disminuyendo. ¿Qué harías primero?",
-                "opciones": [
-                    "Negociar con proveedores y revisar desperdicios sin afectar la calidad.",
-                    "Aplicar descuentos generales para vender más unidades.",
-                    "Aumentar todos los precios de inmediato."
-                ],
-                "puntos": [100, 35, 55],
-                "feedback": [
-                    "Decisión sólida: abordas los costos y la eficiencia de forma directa, cuidando la calidad y el margen.",
-                    "Riesgo: los descuentos amplios pueden aumentar el volumen, pero presionar aún más la rentabilidad.",
-                    "Riesgo: el aumento general puede proteger margen, pero afectar la demanda y la percepción de valor."
-                ]
-            },
-            {
-                "titulo": "Ronda 2 · Clientes insatisfechos",
-                "situacion": "Las quejas por tiempos de atención aumentan y la satisfacción cae. ¿Qué estrategia implementarías?",
-                "opciones": [
-                    "Capacitar al equipo y medir tiempos de servicio y motivos de queja.",
-                    "Ofrecer descuentos como compensación sin revisar el proceso.",
-                    "Reducir personal para disminuir costos."
-                ],
-                "puntos": [100, 45, 20],
-                "feedback": [
-                    "Decisión sólida: trabajas sobre la causa del problema y estableces indicadores para verificar la mejora.",
-                    "Riesgo: la promoción puede aliviar momentáneamente, pero no corrige la demora en la atención.",
-                    "Riesgo: menos personal puede empeorar los tiempos y aumentar la insatisfacción."
-                ]
-            },
-            {
-                "titulo": "Ronda 3 · Inventario y demanda",
-                "situacion": "Hay productos con baja rotación y capital inmovilizado en inventario. ¿Qué decisión tomarías?",
-                "opciones": [
-                    "Analizar la rotación y ajustar compras; promover selectivamente los productos de baja salida.",
-                    "Comprar más unidades de todos los productos para evitar faltantes.",
-                    "Liquidar todo el inventario con descuentos elevados."
-                ],
-                "puntos": [100, 25, 50],
-                "feedback": [
-                    "Decisión sólida: usas datos de rotación para equilibrar disponibilidad y capital de trabajo.",
-                    "Riesgo: aumentar compras sin revisar la demanda puede elevar el exceso de inventario.",
-                    "Riesgo: una liquidación general puede liberar inventario, pero reducir innecesariamente el margen."
-                ]
-            }
-        ]
-        with st.form("reto_directivo_form"):
-            elecciones = []
-            for i, reto_decision in enumerate(retos_decision):
-                st.markdown(f"### {reto_decision['titulo']}")
-                st.write(reto_decision["situacion"])
-                elecciones.append(st.radio(
-                    "Elige tu estrategia",
-                    reto_decision["opciones"],
-                    key=f"reto_directivo_{i}",
-                    index=None
-                ))
-            enviado_reto = st.form_submit_button("Evaluar mis decisiones", type="primary", use_container_width=True)
+        st.header("5. Orientación gerencial: guía para actuar")
+        st.write("Este módulo no es un cuestionario. Te acompaña con una ruta de análisis y recomendaciones para interpretar el escenario, definir prioridades y dar seguimiento a los resultados.")
 
-        if enviado_reto:
-            if any(eleccion is None for eleccion in elecciones):
-                st.error("Selecciona una estrategia en cada ronda para recibir tu evaluación.")
-            else:
-                puntajes = []
-                st.session_state.detalle_reto_directivo = []
-                for reto_decision, eleccion in zip(retos_decision, elecciones):
-                    idx = reto_decision["opciones"].index(eleccion)
-                    puntaje = reto_decision["puntos"][idx]
-                    puntajes.append(puntaje)
-                    st.session_state.detalle_reto_directivo.append({
-                        "situacion": reto_decision["titulo"],
-                        "eleccion": eleccion,
-                        "puntaje": puntaje,
-                        "feedback": reto_decision["feedback"][idx]
-                    })
-                st.session_state.puntaje_reto_directivo = round(sum(puntajes) / len(puntajes))
+        st.subheader("Paso 1 · Comprende el diagnóstico")
+        if metrics.get("margin") is not None and metrics["margin"] < 35:
+            st.warning(f"Prioridad identificada: rentabilidad. El margen bruto actual es {metrics['margin']:.1f}%. Conviene revisar estructura de costos, desperdicios y rentabilidad por producto antes de impulsar descuentos.")
+            orientacion = [
+                "Analiza qué productos o líneas aportan menor margen.",
+                "Revisa costos de proveedores, desperdicios y gastos operativos controlables.",
+                "Evalúa ajustes selectivos y evita promociones generales que reduzcan el margen."
+            ]
+            indicadores_seguimiento = ["Margen bruto", "Costo por unidad", "Utilidad por producto"]
+        elif metrics.get("satisfaction") is not None and metrics["satisfaction"] < 3.7:
+            st.warning(f"Prioridad identificada: experiencia del cliente. La satisfacción promedio es {metrics['satisfaction']:.2f}/5. Es recomendable revisar las causas de inconformidad antes de usar descuentos como respuesta.")
+            orientacion = [
+                "Identifica los motivos recurrentes de quejas y los puntos de fricción del servicio.",
+                "Define acciones de capacitación y mejora de procesos con responsables.",
+                "Establece seguimiento a tiempos de atención y satisfacción."
+            ]
+            indicadores_seguimiento = ["Satisfacción del cliente", "Tiempo de atención", "Número de quejas"]
+        elif metrics.get("channel_concentration") is not None and metrics["channel_concentration"] > 0.65:
+            st.warning(f"Prioridad identificada: diversificación comercial. El canal {metrics['top_channel']} concentra {metrics['channel_concentration']*100:.1f}% de las ventas.")
+            orientacion = [
+                "Mantén el canal líder, pero identifica alternativas con potencial.",
+                "Realiza pruebas de bajo presupuesto en canales adicionales.",
+                "Compara resultados y retorno antes de escalar las campañas."
+            ]
+            indicadores_seguimiento = ["Ventas por canal", "Conversión", "Retorno de campañas"]
+        else:
+            st.success("Prioridad identificada: crecimiento sostenible. La orientación es aumentar resultados sin descuidar margen ni experiencia del cliente.")
+            orientacion = [
+                "Identifica productos, segmentos o canales con mejor desempeño.",
+                "Enfoca recursos en iniciativas medibles y con presupuesto controlado.",
+                "Equilibra crecimiento de ventas, rentabilidad y satisfacción."
+            ]
+            indicadores_seguimiento = ["Ventas netas", "Margen bruto", "Satisfacción del cliente"]
 
-        if "puntaje_reto_directivo" in st.session_state:
-            puntaje_reto = st.session_state.puntaje_reto_directivo
-            final_score = round((sim["score"] + puntaje_reto) / 2)
-            st.divider()
-            st.header("6. Evaluación de tu desempeño gerencial")
-            st.metric("Puntaje integral", f"{final_score} / 100",
-                      f"Decisión inicial {sim['score']}/100 · Reto directivo {puntaje_reto}/100")
-            for detalle in st.session_state.detalle_reto_directivo:
-                st.markdown(f"**{detalle['situacion']} · {detalle['puntaje']}/100**")
-                st.write("Tu elección: " + detalle["eleccion"])
-                st.info(detalle["feedback"])
-            if final_score >= 85:
-                perfil = "Líder estratégico"
-                st.success("Líder estratégico: evalúas impactos y eliges estrategias sostenibles.")
-            elif final_score >= 70:
-                perfil = "Gestor analítico"
-                st.info("Gestor analítico: reconoces alternativas y sus impactos empresariales.")
-            elif final_score >= 55:
-                perfil = "Gestor en desarrollo"
-                st.warning("Gestor en desarrollo: puedes fortalecer el análisis de riesgos y consecuencias.")
-            else:
-                perfil = "Líder en formación"
-                st.warning("Líder en formación: continúa practicando la evaluación de alternativas.")
-            st.write(f"**{nombre.strip() or 'Participante'}**, tu rol fue **{rol}** y tu perfil es **{perfil}**.")
-            reporte = pd.DataFrame([
-                {"Indicador":"Perfil gerencial","Resultado":perfil},
-                {"Indicador":"Puntaje integral","Resultado":final_score},
-                {"Indicador":"Puntaje decisión inicial","Resultado":sim["score"]},
-                {"Indicador":"Puntaje Reto Directivo","Resultado":puntaje_reto},
-                {"Indicador":"Rol","Resultado":rol},
-                {"Indicador":"Estrategia inicial","Resultado":decision["option"]["label"]},
-                {"Indicador":"Justificación inicial","Resultado":decision["justificacion"]},
-                *[
-                    {"Indicador":detalle["situacion"],"Resultado":detalle["eleccion"] + " | " + str(detalle["puntaje"]) + "/100"}
-                    for detalle in st.session_state.detalle_reto_directivo
-                ]
-            ])
-            st.download_button("📥 Descargar informe de resultados (CSV)", reporte.to_csv(index=False).encode("utf-8-sig"),
-                              file_name="informe_business_challenge.csv", mime="text/csv")
+        st.subheader("Paso 2 · Ruta de acción recomendada")
+        for i, accion in enumerate(orientacion, start=1):
+            st.markdown(f"{i}. {accion}")
+
+        st.subheader("Paso 3 · Enfoque según tu cargo")
+        enfoques_rol = {
+            "Dirección general": "Alinea la acción con los objetivos globales y equilibra rentabilidad, clientes, equipo y crecimiento.",
+            "Dirección financiera": "Valida el presupuesto, el efecto en costos, el margen, el flujo de caja y la sostenibilidad financiera.",
+            "Dirección de marketing": "Segmenta el público, selecciona canales apropiados y mide conversión y retorno de la inversión.",
+            "Dirección de operaciones": "Revisa procesos, inventario, productividad, calidad y tiempos para ejecutar la mejora.",
+            "Dirección de talento humano": "Define competencias, capacitación, responsables, comunicación y seguimiento del desempeño."
+        }
+        st.info(enfoques_rol.get(rol, "Analiza los indicadores y coordina la implementación de la estrategia."))
+
+        st.subheader("Paso 4 · Indicadores para hacer seguimiento")
+        st.write("Monitorea estos indicadores durante la ejecución para verificar si la estrategia está dando resultado:")
+        st.markdown("\n".join([f"- {indicador}" for indicador in indicadores_seguimiento]))
+        st.caption("La guía se construye con los indicadores que el sistema logra reconocer en la base cargada. Las recomendaciones son orientativas y deben validarse con el contexto real del negocio.")
+
+        st.divider()
+        st.header("6. Evaluación de tu decisión")
+        puntaje = sim["score"]
+        st.metric("Puntaje de la decisión aplicada", f"{puntaje} / 100")
+        if puntaje >= 85:
+            perfil = "Líder estratégico"
+            st.success("Tu decisión presenta un enfoque estratégico favorable, con atención a la sostenibilidad de los resultados.")
+        elif puntaje >= 70:
+            perfil = "Gestor analítico"
+            st.info("Tu decisión tiene una orientación positiva. Fortalece el seguimiento de riesgos y resultados.")
+        elif puntaje >= 55:
+            perfil = "Gestor en desarrollo"
+            st.warning("La decisión puede aportar, pero conviene revisar sus efectos secundarios y alternativas.")
+        else:
+            perfil = "Líder en formación"
+            st.warning("La decisión implica riesgos importantes. Revisa la guía de acción y prioriza medidas que atiendan la causa del escenario.")
+        st.write(f"**{nombre.strip() or 'Participante'}**, tu rol fue **{rol}**. Perfil orientativo: **{perfil}**.")
+
+        reporte = pd.DataFrame([
+            {"Indicador":"Perfil gerencial orientativo","Resultado":perfil},
+            {"Indicador":"Puntaje de decisión","Resultado":puntaje},
+            {"Indicador":"Rol","Resultado":rol},
+            {"Indicador":"Estrategia aplicada","Resultado":decision["option"]["label"]},
+            {"Indicador":"Justificación registrada","Resultado":decision["justificacion"]},
+            {"Indicador":"Prioridad del diagnóstico","Resultado":reto["tipo"]},
+            *[{"Indicador":f"Recomendación {i+1}","Resultado":accion} for i, accion in enumerate(orientacion)],
+            *[{"Indicador":"KPI de seguimiento","Resultado":kpi} for kpi in indicadores_seguimiento]
+        ])
+        st.download_button("📥 Descargar guía e informe gerencial (CSV)", reporte.to_csv(index=False).encode("utf-8-sig"),
+                          file_name="informe_business_challenge.csv", mime="text/csv")
     else:
         st.caption("Primero aplica una decisión para desbloquear las consecuencias estimadas y el Reto Directivo.")
 else:
