@@ -150,58 +150,127 @@ if st.session_state.reto:
         st.warning("Las variaciones son supuestos pedagógicos del simulador para comparar alternativas. No son predicciones de mercado ni cambios reales en los datos originales.")
 
         st.divider()
-        st.header("5. Trivia de conocimientos empresariales")
-        st.write("Responde las preguntas para completar tu evaluación gerencial.")
-        with st.form("quiz_form"):
-            respuestas = {}
-            for i, pregunta in enumerate(PREGUNTAS):
-                st.markdown(f"**{i+1}. {pregunta['pregunta']}**")
-                respuestas[i] = st.radio("Selecciona una respuesta", pregunta["opciones"], key=f"q_{i}", index=None, label_visibility="collapsed")
-            enviado = st.form_submit_button("Evaluar mis respuestas", type="primary", use_container_width=True)
-        if enviado:
-            if any(v is None for v in respuestas.values()):
-                st.error("Responde todas las preguntas antes de evaluar.")
-            else:
-                st.session_state.respuestas = respuestas
-                st.session_state.resultado = evaluar_respuestas(respuestas)
+        st.header("5. Reto Directivo: Decide y Gana")
+        st.write("En lugar de responder preguntas teóricas, enfrenta situaciones reales de gestión. Elige una estrategia para cada caso y observa la retroalimentación sobre sus posibles impactos.")
+        retos_decision = [
+            {
+                "titulo": "Ronda 1 · Rentabilidad bajo presión",
+                "situacion": "Los costos aumentaron y el margen de utilidad está disminuyendo. ¿Qué harías primero?",
+                "opciones": [
+                    "Negociar con proveedores y revisar desperdicios sin afectar la calidad.",
+                    "Aplicar descuentos generales para vender más unidades.",
+                    "Aumentar todos los precios de inmediato."
+                ],
+                "puntos": [100, 35, 55],
+                "feedback": [
+                    "Decisión sólida: abordas los costos y la eficiencia de forma directa, cuidando la calidad y el margen.",
+                    "Riesgo: los descuentos amplios pueden aumentar el volumen, pero presionar aún más la rentabilidad.",
+                    "Riesgo: el aumento general puede proteger margen, pero afectar la demanda y la percepción de valor."
+                ]
+            },
+            {
+                "titulo": "Ronda 2 · Clientes insatisfechos",
+                "situacion": "Las quejas por tiempos de atención aumentan y la satisfacción cae. ¿Qué estrategia implementarías?",
+                "opciones": [
+                    "Capacitar al equipo y medir tiempos de servicio y motivos de queja.",
+                    "Ofrecer descuentos como compensación sin revisar el proceso.",
+                    "Reducir personal para disminuir costos."
+                ],
+                "puntos": [100, 45, 20],
+                "feedback": [
+                    "Decisión sólida: trabajas sobre la causa del problema y estableces indicadores para verificar la mejora.",
+                    "Riesgo: la promoción puede aliviar momentáneamente, pero no corrige la demora en la atención.",
+                    "Riesgo: menos personal puede empeorar los tiempos y aumentar la insatisfacción."
+                ]
+            },
+            {
+                "titulo": "Ronda 3 · Inventario y demanda",
+                "situacion": "Hay productos con baja rotación y capital inmovilizado en inventario. ¿Qué decisión tomarías?",
+                "opciones": [
+                    "Analizar la rotación y ajustar compras; promover selectivamente los productos de baja salida.",
+                    "Comprar más unidades de todos los productos para evitar faltantes.",
+                    "Liquidar todo el inventario con descuentos elevados."
+                ],
+                "puntos": [100, 25, 50],
+                "feedback": [
+                    "Decisión sólida: usas datos de rotación para equilibrar disponibilidad y capital de trabajo.",
+                    "Riesgo: aumentar compras sin revisar la demanda puede elevar el exceso de inventario.",
+                    "Riesgo: una liquidación general puede liberar inventario, pero reducir innecesariamente el margen."
+                ]
+            }
+        ]
+        with st.form("reto_directivo_form"):
+            elecciones = []
+            for i, reto_decision in enumerate(retos_decision):
+                st.markdown(f"### {reto_decision['titulo']}")
+                st.write(reto_decision["situacion"])
+                elecciones.append(st.radio(
+                    "Elige tu estrategia",
+                    reto_decision["opciones"],
+                    key=f"reto_directivo_{i}",
+                    index=None
+                ))
+            enviado_reto = st.form_submit_button("Evaluar mis decisiones", type="primary", use_container_width=True)
 
-        if st.session_state.resultado:
-            resultado = st.session_state.resultado
-            final_score = round(resultado["porcentaje"] * 0.6 + sim["score"] * 0.4)
+        if enviado_reto:
+            if any(eleccion is None for eleccion in elecciones):
+                st.error("Selecciona una estrategia en cada ronda para recibir tu evaluación.")
+            else:
+                puntajes = []
+                st.session_state.detalle_reto_directivo = []
+                for reto_decision, eleccion in zip(retos_decision, elecciones):
+                    idx = reto_decision["opciones"].index(eleccion)
+                    puntaje = reto_decision["puntos"][idx]
+                    puntajes.append(puntaje)
+                    st.session_state.detalle_reto_directivo.append({
+                        "situacion": reto_decision["titulo"],
+                        "eleccion": eleccion,
+                        "puntaje": puntaje,
+                        "feedback": reto_decision["feedback"][idx]
+                    })
+                st.session_state.puntaje_reto_directivo = round(sum(puntajes) / len(puntajes))
+
+        if "puntaje_reto_directivo" in st.session_state:
+            puntaje_reto = st.session_state.puntaje_reto_directivo
+            final_score = round((sim["score"] + puntaje_reto) / 2)
             st.divider()
-            st.header("6. Tu perfil gerencial")
-            st.metric("Puntaje integral", f"{final_score} / 100", f"Conocimientos {resultado['porcentaje']}% · Decisión {sim['score']}/100")
+            st.header("6. Evaluación de tu desempeño gerencial")
+            st.metric("Puntaje integral", f"{final_score} / 100",
+                      f"Decisión inicial {sim['score']}/100 · Reto directivo {puntaje_reto}/100")
+            for detalle in st.session_state.detalle_reto_directivo:
+                st.markdown(f"**{detalle['situacion']} · {detalle['puntaje']}/100**")
+                st.write("Tu elección: " + detalle["eleccion"])
+                st.info(detalle["feedback"])
             if final_score >= 85:
                 perfil = "Líder estratégico"
-                st.success("Líder estratégico: integras conocimientos y decisiones orientadas a resultados.")
+                st.success("Líder estratégico: evalúas impactos y eliges estrategias sostenibles.")
             elif final_score >= 70:
                 perfil = "Gestor analítico"
-                st.info("Gestor analítico: identificas alternativas y puedes fortalecer la evaluación de impactos.")
+                st.info("Gestor analítico: reconoces alternativas y sus impactos empresariales.")
             elif final_score >= 55:
                 perfil = "Gestor en desarrollo"
-                st.warning("Gestor en desarrollo: tienes bases para decidir y oportunidades para profundizar el análisis.")
+                st.warning("Gestor en desarrollo: puedes fortalecer el análisis de riesgos y consecuencias.")
             else:
                 perfil = "Líder en formación"
-                st.warning("Líder en formación: necesitas reforzar conceptos y justificar mejor las decisiones.")
+                st.warning("Líder en formación: continúa practicando la evaluación de alternativas.")
             st.write(f"**{nombre.strip() or 'Participante'}**, tu rol fue **{rol}** y tu perfil es **{perfil}**.")
-            st.subheader("Retroalimentación de la trivia")
-            for detalle in resultado["detalle"]:
-                st.write(("✅ " if detalle["correcta"] else "❌ ") + detalle["pregunta"])
-                if not detalle["correcta"]:
-                    st.caption("Respuesta correcta: " + detalle["respuesta_correcta"])
             reporte = pd.DataFrame([
                 {"Indicador":"Perfil gerencial","Resultado":perfil},
                 {"Indicador":"Puntaje integral","Resultado":final_score},
-                {"Indicador":"Puntaje de decisión","Resultado":sim["score"]},
-                {"Indicador":"Puntaje de trivia","Resultado":resultado["porcentaje"]},
+                {"Indicador":"Puntaje decisión inicial","Resultado":sim["score"]},
+                {"Indicador":"Puntaje Reto Directivo","Resultado":puntaje_reto},
                 {"Indicador":"Rol","Resultado":rol},
-                {"Indicador":"Estrategia elegida","Resultado":decision["option"]["label"]},
-                {"Indicador":"Justificación","Resultado":decision["justificacion"]},
+                {"Indicador":"Estrategia inicial","Resultado":decision["option"]["label"]},
+                {"Indicador":"Justificación inicial","Resultado":decision["justificacion"]},
+                *[
+                    {"Indicador":detalle["situacion"],"Resultado":detalle["eleccion"] + " | " + str(detalle["puntaje"]) + "/100"}
+                    for detalle in st.session_state.detalle_reto_directivo
+                ]
             ])
             st.download_button("📥 Descargar informe de resultados (CSV)", reporte.to_csv(index=False).encode("utf-8-sig"),
-                               file_name="informe_business_challenge.csv", mime="text/csv")
+                              file_name="informe_business_challenge.csv", mime="text/csv")
     else:
-        st.caption("Primero aplica una decisión para desbloquear la simulación de consecuencias y la trivia.")
+        st.caption("Primero aplica una decisión para desbloquear las consecuencias estimadas y el Reto Directivo.")
 else:
     st.caption("Carga un archivo y genera el desafío para comenzar. El reto se adapta a los indicadores que el sistema pueda reconocer.")
 
