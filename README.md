@@ -33,7 +33,7 @@ pytest -q
 La app se mantiene apuntando a `app.py`. Los commits a la rama conectada se despliegan automáticamente. Si el despliegue no se actualiza, revisar Manage app → Logs para el error real y reiniciar/reboot.
 
 ## Interpretación y límites
-Los indicadores dependen de las columnas encontradas por alias; si la información requerida no está presente se muestra como no disponible. El umbral de margen 25% y satisfacción 3.5 usado en alertas es orientativo, no una norma universal del sector. El simulador es una sensibilidad determinista, no una predicción de demanda. Trivia/perfil es formativo, no una certificación ni evaluación laboral formal. No se integra un LLM externo en esta versión: las recomendaciones se basan en reglas reproducibles y los indicadores se calculan en Python.
+Los indicadores dependen de las columnas encontradas por alias; si la información requerida no está presente se muestra como no disponible. El umbral de margen 25% y satisfacción 3.5 usado en alertas es orientativo, no una norma universal del sector. El simulador es una sensibilidad determinista, no una predicción de demanda. Trivia/perfil es formativo, no una certificación ni evaluación laboral formal. La consultoría generativa OpenAI es opcional y requiere configurar `OPENAI_API_KEY` en Streamlit Cloud → Manage app → Settings → Secrets (por ejemplo, `OPENAI_API_KEY = "tu_clave"`). La clave no se almacena en el repositorio. Sin clave, las métricas, diagnósticos por reglas y reportes deterministas continúan disponibles. Las cifras se calculan en Python; el modelo solo interpreta la evidencia enviada.
 
 ## Privacidad
 Utiliza archivos autorizados y anonimizados. No cargues información personal sensible o confidencial.
