@@ -113,6 +113,53 @@ def report_doc(df,name,company,sector,period,k,validation,ai_analysis=None):
  doc.add_paragraph("La recomendación es una orientación analítica y no una predicción causal. Validar supuestos, contexto, materialidad y metas con la dirección.")
  out=io.BytesIO();doc.save(out);return out.getvalue()
 
+
+def report_excel(df,name,company,sector,period,k):
+ from openpyxl import Workbook
+ from openpyxl.styles import Font, PatternFill, Alignment
+ from openpyxl.chart import BarChart, Reference, PieChart
+ from openpyxl.utils import get_column_letter
+ from openpyxl.worksheet.table import Table, TableStyleInfo
+ wb=Workbook()
+ ws=wb.active;ws.title="Resumen ejecutivo"
+ ws.append(["BUSINESS CHALLENGE AI · INFORME EMPRESARIAL"])
+ ws.append(["Empresa",company]);ws.append(["Sector",sector]);ws.append(["Periodo",period]);ws.append(["Fuente",name]);ws.append(["Registros analizados",len(df)]);ws.append(["Variables",len(df.columns)])
+ ws.append([]);ws.append(["Indicador","Resultado"])
+ metrics=[("Ingresos",k.get("revenue")),("Costos",k.get("cost")),("Utilidad",k.get("profit")),("Margen (%)",k.get("margin_pct")),("Clientes",k.get("customers")),("Ticket promedio",k.get("avg_ticket")),("Crecimiento (%)",k.get("growth_pct")),("Satisfacción promedio",k.get("satisfaction_mean"))]
+ for label,value in metrics:ws.append([label,value if value is not None else "No disponible"])
+ ws.freeze_panes="A9";ws.column_dimensions["A"].width=32;ws.column_dimensions["B"].width=28
+ for cell in ws[1]:
+  cell.font=Font(bold=True,size=16,color="FFFFFF");cell.fill=PatternFill("solid",fgColor="10243A")
+ for cell in ws[8]:
+  cell.font=Font(bold=True,color="FFFFFF");cell.fill=PatternFill("solid",fgColor="2563EB")
+ chart=BarChart();chart.type="bar";chart.style=10;chart.title="Indicadores financieros (COP)";chart.y_axis.title="Indicador";chart.x_axis.title="Valor"
+ data=Reference(ws,min_col=2,min_row=9,max_row=12);cats=Reference(ws,min_col=1,min_row=9,max_row=12);chart.add_data(data,titles_from_data=False);chart.set_categories(cats);chart.height=8;chart.width=16;ws.add_chart(chart,"D2")
+ num=df.select_dtypes(include="number")
+ desc=num.describe().transpose().round(3).reset_index() if not num.empty else pd.DataFrame(columns=["Variable"])
+ sd=wb.create_sheet("Estadística descriptiva")
+ for row in [desc.columns.tolist()]+desc.values.tolist():sd.append([str(x) for x in row])
+ sd.freeze_panes="A2";sd.auto_filter.ref=sd.dimensions
+ dataws=wb.create_sheet("Base completa")
+ for row in [df.columns.tolist()]+df.astype(object).where(pd.notna(df),None).values.tolist():dataws.append(row)
+ dataws.freeze_panes="A2";dataws.auto_filter.ref=dataws.dimensions
+ for idx,col in enumerate(df.columns,1):
+  dataws.column_dimensions[get_column_letter(idx)].width=min(max(len(str(col))+3,12),28)
+ if len(df.columns)<=50 and len(df)>0:
+  tab=Table(displayName="BaseEmpresarial",ref=dataws.dimensions);tab.tableStyleInfo=TableStyleInfo(name="TableStyleMedium2",showRowStripes=True,showColumnStripes=False);dataws.add_table(tab)
+ catcols=[col for col in df.columns if df[col].dtype=="object" and 1<df[col].nunique(dropna=True)<=15]
+ if catcols:
+  ccol=catcols[0];counts=df[ccol].fillna("Sin dato").astype(str).value_counts().head(12)
+  cws=wb.create_sheet("Segmentación")
+  cws.append(["Categoría", "Cantidad", "Campo analizado: "+str(ccol)])
+  for label,count in counts.items():cws.append([label,int(count)])
+  pie=PieChart();pie.title="Distribución por "+str(ccol);pie.add_data(Reference(cws,min_col=2,min_row=1,max_row=cws.max_row),titles_from_data=True);pie.set_categories(Reference(cws,min_col=1,min_row=2,max_row=cws.max_row));pie.height=9;pie.width=15;cws.add_chart(pie,"E2")
+  cws.column_dimensions["A"].width=30;cws.column_dimensions["B"].width=18
+ for sheet in wb.worksheets:
+  sheet.sheet_view.showGridLines=False
+  for row in sheet.iter_rows():
+   for cell in row:cell.alignment=Alignment(vertical="center")
+ out=io.BytesIO();wb.save(out);return out.getvalue()
+
 st.title("📊 BUSINESS CHALLENGE AI")
 st.caption("Inteligencia empresarial · Diagnóstico basado en datos · Simulación gerencial · Competencias")
 with st.sidebar:
