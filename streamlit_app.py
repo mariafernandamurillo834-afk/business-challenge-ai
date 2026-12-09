@@ -4,6 +4,7 @@ import pandas as pd
 import streamlit as st
 import matplotlib.pyplot as plt
 from docx import Document
+from docx.enum.section import WD_ORIENT
 from docx.shared import Inches, Pt, RGBColor
 from modules.kpi_engine import calculate_kpis, find_column, ALIASES, missing_requirements
 from modules.data_validation import validate_data
@@ -23,7 +24,7 @@ def pct(v): return "No disponible" if v is None else f"{v:.2f}%"
 def fmt(v): return "No disponible" if v is None else f"{v:,.2f}"
 
 def report_doc(df,name,company,sector,period,k,validation,ai_analysis=None):
- doc=Document(); sec=doc.sections[0]; sec.top_margin=Inches(.55);sec.bottom_margin=Inches(.55)
+ doc=Document(); sec=doc.sections[0]; sec.orientation=WD_ORIENT.LANDSCAPE; sec.page_width=Inches(11); sec.page_height=Inches(8.5); sec.top_margin=Inches(.4);sec.bottom_margin=Inches(.4);sec.left_margin=Inches(.4);sec.right_margin=Inches(.4)
  style=doc.styles["Normal"];style.font.name="Calibri";style.font.size=Pt(9);style.font.color.rgb=RGBColor(45,55,72)
  title=doc.add_heading("BUSINESS CHALLENGE AI",0);title.style.font.color.rgb=RGBColor(16,36,58)
  doc.add_heading("Informe de inteligencia empresarial y apoyo a decisiones",1)
