@@ -4,6 +4,9 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from docx import Document
 from docx.shared import Inches, Pt, RGBColor
+from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment
 from openpyxl.chart import BarChart, Reference, LineChart
@@ -75,66 +78,137 @@ def _recommendations(df,k):
 
 def _charts(df):
     charts=[]
+    datecol=None
+    revenuecol=None
+    # Busca aliases reconocidos para una gráfica temporal de ingresos.
+    try:
+        from modules.kpi_engine import find_column
+        datecol=find_column(df,"date");revenuecol=find_column(df,"revenue")
+    except Exception:
+        pass
+    if datecol and revenuecol:
+        tmp=pd.DataFrame({"Fecha":pd.to_datetime(df[datecol],errors="coerce"),"Ingresos":pd.to_numeric(df[revenuecol],errors="coerce")}).dropna()
+        monthly=tmp.groupby(tmp.Fecha.dt.to_period("M").astype(str)).Ingresos.sum().sort_index()
+        if len(monthly)>=2:
+            fig,ax=plt.subplots(figsize=(6.6,3.2));monthly.plot(kind="line",marker="o",ax=ax)
+            ax.set_title("Evolución mensual de ingresos");ax.set_xlabel("Periodo");ax.set_ylabel("Ingresos");ax.grid(axis="y",alpha=.25);fig.tight_layout()
+            b=io.BytesIO();fig.savefig(b,format="png",dpi=150);plt.close(fig);b.seek(0)
+            first=float(monthly.iloc[0]);last=float(monthly.iloc[-1]);var=(last/first-1)*100 if first else None
+            interp=f"Los ingresos agregados por mes muestran una variación del {var:.2f}% entre el primer y último periodo." if var is not None else "Se muestra la serie mensual; no se calcula variación porque el primer periodo es cero."
+            charts.append((b,interp))
     numeric=df.select_dtypes(include="number")
     for col in list(numeric.columns)[:2]:
         s=pd.to_numeric(numeric[col],errors="coerce").dropna()
-        if len(s)>1:
-            fig,ax=plt.subplots(figsize=(6.5,3.1));ax.hist(s,bins=min(14,max(5,int(s.nunique()))),edgecolor="white")
-            ax.set_title(f"Distribución de {col}");ax.set_xlabel(col);ax.set_ylabel("Frecuencia");fig.tight_layout()
-            b=io.BytesIO();fig.savefig(b,format="png",dpi=130);plt.close(fig);b.seek(0)
-            interpretation=f"La distribución refleja los valores presentes de «{col}»; rango observado {_val(s.min())} a {_val(s.max())}."
-            charts.append((b,interpretation))
-    cats=[c for c in df.columns if (pd.api.types.is_object_dtype(df[c]) or isinstance(df[c].dtype,pd.CategoricalDtype)) and 1<df[c].nunique(dropna=True)<=12]
+        if len(s)>1 and len(charts)<3:
+            fig,ax=plt.subplots(figsize=(6.6,3.2));ax.hist(s,bins=min(14,max(5,int(s.nunique()))),edgecolor="white")
+            ax.set_title(f"Distribución de {col}");ax.set_xlabel(col);ax.set_ylabel("Frecuencia");ax.grid(axis="y",alpha=.2);fig.tight_layout()
+            b=io.BytesIO();fig.savefig(b,format="png",dpi=150);plt.close(fig);b.seek(0)
+            charts.append((b,f"La distribución de «{col}» presenta valores entre {_val(s.min())} y {_val(s.max())}; gráfico descriptivo, no inferencial."))
+    cats=[col for col in df.columns if (pd.api.types.is_object_dtype(df[col]) or isinstance(df[col].dtype,pd.CategoricalDtype)) and 1<df[col].nunique(dropna=True)<=12]
     if cats and len(charts)<3:
-        col=cats[0];counts=df[col].fillna("Sin dato").astype(str).value_counts().head(10)
-        fig,ax=plt.subplots(figsize=(6.5,3.1));counts.sort_values().plot(kind="barh",ax=ax)
-        ax.set_title(f"Frecuencia por {col}");ax.set_xlabel("Registros");fig.tight_layout()
-        b=io.BytesIO();fig.savefig(b,format="png",dpi=130);plt.close(fig);b.seek(0)
-        charts.append((b,f"Se comparan las categorías más frecuentes de «{col}» según el número de registros."))
+        col=cats[0];counts=df[col].fillna("Sin dato").astype(str).value_counts().head(8)
+        fig,ax=plt.subplots(figsize=(6.6,3.2));counts.sort_values().plot(kind="barh",ax=ax)
+        ax.set_title(f"Registros por {col}");ax.set_xlabel("Cantidad de registros");fig.tight_layout()
+        b=io.BytesIO();fig.savefig(b,format="png",dpi=150);plt.close(fig);b.seek(0)
+        charts.append((b,f"Se comparan las categorías de «{col}» por frecuencia de registros; esto no representa ventas salvo que la métrica lo indique."))
     return charts[:3]
 
 def generate_word_report(df,name,company,sector,period,k,validation=None,ai_analysis=None):
     if not isinstance(df,pd.DataFrame) or df.empty: raise ValueError("No hay registros para generar el informe.")
     doc=Document();sec=doc.sections[0]
-    sec.top_margin=Inches(.55);sec.bottom_margin=Inches(.55);sec.left_margin=Inches(.7);sec.right_margin=Inches(.7)
+    sec.top_margin=Inches(.62);sec.bottom_margin=Inches(.62);sec.left_margin=Inches(.72);sec.right_margin=Inches(.72)
     normal=doc.styles["Normal"];normal.font.name="Aptos";normal.font.size=Pt(9);normal.font.color.rgb=RGBColor(45,55,72)
-    p=doc.add_paragraph();p.alignment=1;r=p.add_run("BUSINESS CHALLENGE AI");r.bold=True;r.font.size=Pt(24);r.font.color.rgb=RGBColor(16,36,58)
-    p=doc.add_paragraph();p.alignment=1;r=p.add_run("INFORME EJECUTIVO EMPRESARIAL");r.bold=True;r.font.size=Pt(17)
-    for line in [f"Análisis: {company} · {sector}",f"Archivo: {name}",f"Periodo: {period}",f"Fecha de elaboración: {datetime.now():%d/%m/%Y}",f"{len(df):,} registros · {len(df.columns)} variables"]:
-        p=doc.add_paragraph(line);p.alignment=1
-    doc.add_page_break()
+    normal.paragraph_format.space_after=Pt(4)
+    for style_name,size,color in [("Title",25,16),("Heading 1",15,16),("Heading 2",11,37)]:
+        st=doc.styles[style_name];st.font.name="Aptos Display";st.font.size=Pt(size);st.font.bold=True;st.font.color.rgb=RGBColor(16,36,58) if color==16 else RGBColor(37,99,235)
+        st.paragraph_format.space_before=Pt(8);st.paragraph_format.space_after=Pt(4)
+    # Encabezado y pie para identidad y paginación del documento.
+    header=sec.header.paragraphs[0];header.text="BUSINESS CHALLENGE AI  |  ANALÍTICA EMPRESARIAL";header.alignment=2
+    for run in header.runs:run.font.size=Pt(8);run.font.bold=True;run.font.color.rgb=RGBColor(37,99,235)
+    footer=sec.footer.paragraphs[0];footer.alignment=1
+    run=footer.add_run(f"Informe ejecutivo · {company}  |  Página ");run.font.size=Pt(8);run.font.color.rgb=RGBColor(100,116,139)
+    fld=OxmlElement("w:fldSimple");fld.set(qn("w:instr"),"PAGE");footer._p.append(fld)
     insights=_insights(df,k);kpis=_kpi_rows(k);recs=_recommendations(df,k);charts=_charts(df)
-    doc.add_heading("1. Resumen ejecutivo",0)
-    desc=f"Se analizaron {len(df):,} registros y {len(df.columns)} variables del archivo «{name}», correspondientes al periodo {period}. "
-    notable=[f"{n}: {_val(v)}{(' '+u) if u else ''}" for n,v,u,m in kpis[:3]]
-    desc+="Los indicadores disponibles muestran "+("; ".join(notable) if notable else "que no se identificaron KPI empresariales estándar con los campos presentes")+". "
-    desc+="El diagnóstico se limita a resultados calculados a partir de los datos suministrados; los indicadores ausentes no se interpretan como cero."
-    doc.add_paragraph(desc)
-    if insights:doc.add_paragraph("Situación observada: "+ " ".join(insights[:2]))
+    # Portada compacta con franja de marca.
+    band=doc.add_table(rows=1,cols=1);band.autofit=False;band.columns[0].width=Inches(6.9)
+    cell=band.cell(0,0);cell.text="BUSINESS CHALLENGE AI\nINFORME EJECUTIVO EMPRESARIAL"
+    cell.vertical_alignment=WD_CELL_VERTICAL_ALIGNMENT.CENTER
+    tcPr=cell._tc.get_or_add_tcPr();shd=OxmlElement("w:shd");shd.set(qn("w:fill"),NAVY);tcPr.append(shd)
+    for p in cell.paragraphs:
+        p.alignment=1
+        for run in p.runs:run.font.bold=True;run.font.size=Pt(20 if "BUSINESS" in run.text else 15);run.font.color.rgb=RGBColor(255,255,255)
+    doc.add_paragraph()
+    for label,value in [("Empresa",company),("Sector",sector),("Periodo analizado",period),("Archivo fuente",name),("Elaboración",datetime.now().strftime("%d/%m/%Y · %H:%M")),("Cobertura",f"{len(df):,} registros · {len(df.columns)} variables")]:
+        p=doc.add_paragraph();p.paragraph_format.space_after=Pt(2)
+        a=p.add_run(label+"  ");a.bold=True;a.font.color.rgb=RGBColor(37,99,235);p.add_run(str(value))
+    doc.add_paragraph("Este documento resume resultados calculados a partir de la fuente proporcionada. Los indicadores no disponibles se omiten; los hallazgos son descriptivos y no atribuyen causalidad.")
+    doc.add_heading("1. Resumen ejecutivo",1)
+    kpi_names=[f"{n}: {_val(v)}{(' '+u) if u else ''}" for n,v,u,m in kpis[:3]]
+    summary=(f"Se analizaron {len(df):,} registros y {len(df.columns)} variables para {company}. "
+             +( "Los principales indicadores calculados son "+ "; ".join(kpi_names)+". " if kpi_names else "No se identificaron KPI estándar con las columnas reconocidas. ")
+             +"La lectura se limita a los campos disponibles; no se completaron valores ausentes ni se estimaron indicadores faltantes.")
+    doc.add_paragraph(summary)
+    # Tarjetas KPI compactas con valores reales detectados.
+    if kpis:
+        tile=doc.add_table(rows=2,cols=min(4,len(kpis)));tile.autofit=True
+        for idx,(label,value,unit,method) in enumerate(kpis[:4]):
+            tile.cell(0,idx).text=label.upper()
+            tile.cell(1,idx).text=f"{_val(value)}{(' '+unit) if unit else ''}"
+            for rowi in (0,1):
+                tcPr=tile.cell(rowi,idx)._tc.get_or_add_tcPr();shd=OxmlElement("w:shd");shd.set(qn("w:fill"),PALE if rowi==0 else "F8FAFC");tcPr.append(shd)
+                for p in tile.cell(rowi,idx).paragraphs:
+                    p.alignment=1
+                    for run in p.runs:run.font.bold=(rowi==1);run.font.size=Pt(8 if rowi==0 else 11);run.font.color.rgb=RGBColor(37,99,235) if rowi==0 else RGBColor(16,36,58)
     doc.add_heading("2. Indicadores principales",1)
     t=doc.add_table(rows=1,cols=3);t.style="Light Shading Accent 1"
-    for j,x in enumerate(["Indicador","Resultado","Interpretación breve"]):t.rows[0].cells[j].text=x
-    for n,v,u,m in kpis[:8]:
+    for j,x in enumerate(["Indicador","Resultado","Metodología / lectura"]):t.rows[0].cells[j].text=x
+    for n,v,u,m in kpis[:7]:
         cells=t.add_row().cells;cells[0].text=n;cells[1].text=f"{_val(v)}{(' '+u) if u else ''}";cells[2].text=m
     doc.add_heading("3. Análisis de resultados",1)
-    for insight in insights[:5]:doc.add_paragraph(insight,style="List Bullet")
-    for idx,(chart,interp) in enumerate(charts,1):
-        doc.add_picture(chart,width=Inches(5.8));doc.add_paragraph(f"Gráfico {idx}. {interp}")
+    for insight in insights[:4]:doc.add_paragraph(insight,style="List Bullet")
+    if charts:
+        for idx,(chart,interp) in enumerate(charts,1):
+            p=doc.add_paragraph();p.alignment=1;p.add_run().add_picture(chart,width=Inches(5.8))
+            cap=doc.add_paragraph();cap.alignment=1;cap.paragraph_format.space_after=Pt(5)
+            r=cap.add_run(f"Gráfico {idx}. {interp}");r.italic=True;r.font.size=Pt(8);r.font.color.rgb=RGBColor(71,85,105)
+    else:
+        doc.add_paragraph("No fue posible construir gráficos con las variables disponibles; se requieren valores numéricos o categorías comparables.")
     doc.add_heading("4. Conclusiones",1)
-    conclusions=insights[:4]
-    if not conclusions:conclusions=["Los datos disponibles permiten una lectura descriptiva; se recomienda ampliar las variables para indicadores de negocio adicionales."]
-    for item in conclusions[:5]:doc.add_paragraph(item,style="List Bullet")
+    conclusions=[]
+    if k.get("margin_pct") is not None:
+        conclusions.append(f"El margen calculado es {_val(k['margin_pct'])}%; su lectura debe contrastarse con la estructura de costos y el sector.")
+    if k.get("growth_pct") is not None:
+        conclusions.append(f"La variación calculada de ingresos es {_val(k['growth_pct'])}%; corresponde al periodo de comparación reconocido en la fuente.")
+    if k.get("satisfaction_mean") is not None:
+        conclusions.append(f"La satisfacción promedio observada es {_val(k['satisfaction_mean'])}; interpretar según la escala utilizada.")
+    if int(df.isna().sum().sum())>0:conclusions.append(f"La fuente presenta {int(df.isna().sum().sum()):,} celdas vacías, que pueden limitar ciertos cálculos.")
+    if int(df.duplicated().sum())>0:conclusions.append(f"Se observan {int(df.duplicated().sum()):,} filas idénticas; validar antes de consolidar métricas.")
+    if not conclusions:conclusions=insights[:3]
+    if not conclusions:conclusions=["La información disponible es descriptiva; no hay suficientes variables reconocidas para conclusiones empresariales específicas."]
+    for item in conclusions[:4]:doc.add_paragraph(item,style="List Bullet")
     doc.add_heading("5. Recomendaciones",1)
-    for action,priority,benefit in recs:
-        doc.add_paragraph(f"{action} Prioridad: {priority}. Beneficio esperado: {benefit}.",style="List Bullet")
+    for action,priority,benefit in recs[:4]:
+        p=doc.add_paragraph(style="List Bullet");r=p.add_run(f"{action} ");r.bold=True
+        r=p.add_run(f"Prioridad {priority} · Beneficio esperado: {benefit}.");r.font.color.rgb=RGBColor(37,99,235)
     doc.add_heading("6. Plan de acción",1)
     t=doc.add_table(rows=1,cols=5);t.style="Light Shading Accent 1"
-    for j,x in enumerate(["Acción","Responsable sugerido","Prioridad","Plazo sugerido","KPI seguimiento"]):t.rows[0].cells[j].text=x
-    owners=["Analítica / área responsable","Finanzas / Control de gestión","Líder de área"]
-    for i,(action,priority,benefit) in enumerate(recs):
+    for j,x in enumerate(["Acción","Responsable sugerido","Prioridad","Plazo","KPI seguimiento"]):t.rows[0].cells[j].text=x
+    owners=["Área responsable / Analítica","Finanzas / Control de gestión","Líder de área"]
+    for i,(action,priority,benefit) in enumerate(recs[:4]):
         cells=t.add_row().cells
-        vals=[action,owners[i%len(owners)],priority,"30 días" if priority=="Alta" else "60 días","Indicador pertinente de la fuente; comparación contra línea base"]
+        vals=[action,owners[i%len(owners)],priority,"30 días" if priority=="Alta" else "60 días", "KPI fuente asociado; comparar con línea base"]
         for j,x in enumerate(vals):cells[j].text=x
+    # Ajuste tipográfico compacto y contraste de encabezados de tablas.
+    for table in doc.tables:
+        for rowi,row in enumerate(table.rows):
+            for cell in row.cells:
+                for p in cell.paragraphs:
+                    p.paragraph_format.space_after=Pt(2)
+                    for run in p.runs:run.font.name="Aptos";run.font.size=Pt(8)
+                if rowi==0 and table is not band:
+                    tcPr=cell._tc.get_or_add_tcPr();shd=OxmlElement("w:shd");shd.set(qn("w:fill"),BLUE);tcPr.append(shd)
+                    for p in cell.paragraphs:
+                        for run in p.runs:run.font.bold=True;run.font.color.rgb=RGBColor(255,255,255)
     out=io.BytesIO();doc.save(out);data=out.getvalue()
     if not data.startswith(b"PK"):raise RuntimeError("La salida DOCX no tiene una firma válida.")
     return data
