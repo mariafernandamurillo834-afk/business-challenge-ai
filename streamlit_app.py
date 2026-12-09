@@ -9,7 +9,6 @@ from docx.enum.section import WD_ORIENT
 from docx.shared import Inches, Pt, RGBColor
 from modules.kpi_engine import calculate_kpis, find_column, ALIASES, missing_requirements
 from modules.data_validation import validate_data
-from modules.quiz_engine import SUPPORT_TOPICS, get_support
 from modules.ai_engine import generate_consultation
 from modules.sample_data import generate_demo
 from modules.report_generator import generate_word_report as report_doc, generate_excel_report as report_excel
@@ -26,7 +25,7 @@ def pct(v): return "No disponible" if v is None else f"{v:.2f}%"
 def fmt(v): return "No disponible" if v is None else f"{v:,.2f}"
 
 st.title("📊 BUSINESS CHALLENGE AI")
-st.caption("Inteligencia empresarial · Diagnóstico basado en datos · Simulación gerencial · Competencias")
+st.caption("Inteligencia empresarial · Diagnóstico basado en datos · Simulación gerencial · Informes ejecutivos")
 with st.sidebar:
  st.header("Configuración de análisis")
  company=st.text_input("Empresa / alias", "Empresa analizada")
@@ -75,7 +74,7 @@ if (uploaded or demo_selected) and st.session_state.get("run_analysis",False):
    except Exception as report_exc:
     st.session_state["report_generation_error"]=str(report_exc)
   report_generation_error=st.session_state.get("report_generation_error")
-  tabs=st.tabs(["Dashboard ejecutivo","Gestión de datos","Diagnóstico","Simulador","Informe gerencial","Trivia y competencias","Consultor analítico"])
+  tabs=st.tabs(["Dashboard ejecutivo","Gestión de datos","Diagnóstico","Simulador","Informe gerencial","Consultor analítico"])
   with tabs[0]:
    st.subheader(f"Dashboard · {company} · {sector} · {period}")
    metric_specs=[("Ingresos",cop(k["revenue"])),("Costos",cop(k["cost"])),("Utilidad",cop(k["profit"])),("Margen",pct(k["margin_pct"])),("Clientes",fmt(k["customers"])),("Crecimiento",pct(k["growth_pct"])),("Ticket promedio",cop(k["avg_ticket"])),("Satisfacción",fmt(k["satisfaction_mean"]))]
@@ -170,15 +169,6 @@ if (uploaded or demo_selected) and st.session_state.get("run_analysis",False):
      st.download_button("⬇️ Descargar Analisis_Empresarial.xlsx",data=excel_data,file_name="Analisis_Empresarial.xlsx",mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",type="primary",key="download_excel_report")
 
   with tabs[5]:
-   st.subheader("Centro de apoyo empresarial")
-   st.write("Este espacio está diseñado para acompañarte y fortalecer tus conocimientos. No es un examen, no hace preguntas ni califica tu desempeño.")
-   topic=st.selectbox("¿Sobre qué área te gustaría recibir orientación?",list(SUPPORT_TOPICS.keys()),key="support_topic")
-   st.markdown("### Guía práctica")
-   st.info(get_support(topic))
-   st.markdown("### ¿Cómo aprovechar esta orientación?")
-   st.markdown("- Relaciona la guía con la situación real de tu empresa.\n- Usa los indicadores que tengas disponibles; no asumas valores que no están en tus datos.\n- Si necesitas tomar una decisión, valida los supuestos y revisa el resultado en un periodo comparable.")
-   st.caption("Contenido de apoyo educativo. No es una evaluación individual ni sustituye el análisis contextual de la empresa.")
-  with tabs[6]:
    st.subheader("Consultor analítico basado en reglas")
    st.write("Interpreta los KPI calculados localmente con reglas deterministas; no realiza llamadas externas ni completa datos faltantes.")
    if st.button("Generar diagnóstico analítico",type="primary",key="generate_local_consult"):
