@@ -28,7 +28,12 @@ ALIASES = {
  "assets":["activos","activo total","assets"],
  "campaign":["campaña","campaign"],
  "leads":["leads","prospectos"],
- "conversions":["conversiones","ventas convertidas"]
+ "conversions":["conversiones","ventas convertidas"],
+ "employees":["empleados","numero empleados","número empleados","personal promedio","promedio empleados"],
+ "absence_days":["dias de ausencia","días de ausencia","horas ausentes"],
+ "scheduled_days":["dias laborales programados","días laborales programados","dias programados"],
+ "exits":["retiros","salidas de personal","empleados retirados"],
+ "performance":["evaluacion desempeño","evaluación desempeño","calificacion desempeño","calificación desempeño","desempeño empleado"]
 }
 def normalize(s):
  s=unicodedata.normalize("NFKD",str(s)).encode("ascii","ignore").decode().lower()
@@ -79,6 +84,22 @@ def calculate_kpis(df):
  if fixed is not None and variable is not None and k["revenue"] not in (None,0):
   fixed_total=float(fixed.sum()); var_total=float(variable.sum()); contrib=(k["revenue"]-var_total)/k["revenue"]
   if contrib>0:k["break_even"]=fixed_total/contrib
+ employees=numeric(df,found["employees"]); exits=numeric(df,found["exits"])
+ absdays=numeric(df,found["absence_days"]); scheduled=numeric(df,found["scheduled_days"])
+ k["employees_avg"]=float(employees.mean()) if employees is not None and employees.notna().any() else None
+ k["turnover_pct"]=float(exits.sum()/employees.mean()*100) if exits is not None and employees is not None and employees.mean()>0 else None
+ k["absenteeism_pct"]=float(absdays.sum()/scheduled.sum()*100) if absdays is not None and scheduled is not None and scheduled.sum()>0 else None
+ k["productivity_per_employee"]=k["revenue"]/k["employees_avg"] if k["revenue"] is not None and k["employees_avg"] else None
+ perf=numeric(df,found["performance"])
+ k["performance_mean"]=float(perf.mean()) if perf is not None and perf.notna().any() else None
+ k["conversion_pct"]=float(numeric(df,found["conversions"]).sum()/numeric(df,found["leads"]).sum()*100) if found["conversions"] and found["leads"] and numeric(df,found["leads"]).sum()>0 else None
+ # Segment summaries are calculated only when the segment and sales fields are found.
+ for segment in ["product","seller","region","channel"]:
+  segcol=found[segment]
+  if segcol is not None and sales is not None:
+   tmp=pd.DataFrame({"segment":df[segcol].astype(str),"sales":sales})
+   k[f"sales_by_{segment}"]=tmp.groupby("segment",dropna=False).sales.sum().sort_values(ascending=False).head(12).to_dict()
+  else:k[f"sales_by_{segment}"]=None
  return k
 def missing_requirements(df):
  req={"Flujo de caja":["flujo de caja"],"Punto de equilibrio":["costos fijos","costos variables","ventas"],"Endeudamiento":["deuda","activos"],"ROI de marketing":["inversión en marketing","ingreso atribuible a campañas"],"Rotación de talento humano":["cantidad de empleados","retiros durante periodo"],"Ausentismo":["días de ausencia","días laborales programados"],"Conversión comercial":["leads o prospectos","conversiones"]}
