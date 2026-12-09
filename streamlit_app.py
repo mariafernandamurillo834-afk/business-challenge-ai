@@ -8,6 +8,7 @@ from docx.shared import Inches, Pt, RGBColor
 from modules.kpi_engine import calculate_kpis, find_column, ALIASES, missing_requirements
 from modules.data_validation import validate_data
 from modules.quiz_engine import QUESTIONS, evaluate
+from modules.ai_engine import generate_consultation
 
 st.set_page_config(page_title="BUSINESS CHALLENGE AI",page_icon="📊",layout="wide")
 st.markdown("""<style>
@@ -20,7 +21,7 @@ def cop(v): return "No disponible" if v is None else f"COP {v:,.0f}"
 def pct(v): return "No disponible" if v is None else f"{v:.2f}%"
 def fmt(v): return "No disponible" if v is None else f"{v:,.2f}"
 
-def report_doc(df,name,company,sector,period,k,validation):
+def report_doc(df,name,company,sector,period,k,validation,ai_analysis=None):
  doc=Document(); sec=doc.sections[0]; sec.top_margin=Inches(.55);sec.bottom_margin=Inches(.55)
  style=doc.styles["Normal"];style.font.name="Calibri";style.font.size=Pt(9);style.font.color.rgb=RGBColor(45,55,72)
  title=doc.add_heading("BUSINESS CHALLENGE AI",0);title.style.font.color.rgb=RGBColor(16,36,58)
@@ -90,7 +91,11 @@ def report_doc(df,name,company,sector,period,k,validation):
  doc.add_heading("8. Diccionario de datos y calidad",1)
  for col in df.columns:
   doc.add_paragraph(f"{col} | Tipo: {df[col].dtype} | Nulos: {int(df[col].isna().sum())} | Únicos: {int(df[col].nunique(dropna=True))}")
- doc.add_heading("9. Apéndice: registros fuente",1)
+ if ai_analysis:
+  doc.add_heading("9. Consultoría generativa basada en evidencia",1)
+  for paragraph in ai_analysis.split("\\n"):
+   if paragraph.strip():doc.add_paragraph(paragraph.strip())
+ doc.add_heading("10. Apéndice: registros fuente",1)
  cap=120
  doc.add_paragraph(f"Vista tabular de hasta {cap} registros para conservar legibilidad. Para el dataset completo y sin recorte, descarga el Excel procesado.")
  appendix=df.head(cap).astype(str)
@@ -121,7 +126,7 @@ if uploaded:
    if dcol:
     dates=pd.to_datetime(df[dcol],errors="coerce").dropna()
     if not dates.empty:period=f"{dates.min():%d/%m/%Y} a {dates.max():%d/%m/%Y}"
-  tabs=st.tabs(["Dashboard ejecutivo","Gestión de datos","Diagnóstico","Simulador","Informe gerencial","Trivia y competencias"])
+  tabs=st.tabs(["Dashboard ejecutivo","Gestión de datos","Diagnóstico","Simulador","Informe gerencial","Trivia y competencias","Consultor IA"])
   with tabs[0]:
    st.subheader(f"Dashboard · {company} · {sector} · {period}")
    metric_specs=[("Ingresos",cop(k["revenue"])),("Costos",cop(k["cost"])),("Utilidad",cop(k["profit"])),("Margen",pct(k["margin_pct"])),("Clientes",fmt(k["customers"])),("Crecimiento",pct(k["growth_pct"])),("Ticket promedio",cop(k["avg_ticket"])),("Satisfacción",fmt(k["satisfaction_mean"]))]
@@ -200,7 +205,7 @@ if uploaded:
   with tabs[4]:
    st.subheader("Informe adaptado al archivo cargado")
    st.write("El documento integra los KPIs disponibles, metodología, diagnósticos por área, alertas de calidad, recomendación, estadísticas, gráficos y apéndice tabular limitado.")
-   word=report_doc(df,uploaded.name,company,sector,period,k,issues)
+   word=report_doc(df,uploaded.name,company,sector,period,k,issues,st.session_state.get("ai_consultation"))
    st.download_button("📄 Descargar informe gerencial Word (.docx)",word,"Informe_BUSINESS_CHALLENGE_AI.docx","application/vnd.openxmlformats-officedocument.wordprocessingml.document",type="primary")
   with tabs[5]:
    st.subheader("Trivia empresarial y perfil de competencias")
@@ -230,6 +235,26 @@ if uploaded:
       quizdoc.add_heading(detail["area"],2);quizdoc.add_paragraph(detail["question"]);quizdoc.add_paragraph("Correcta: "+str(detail["is_correct"]));quizdoc.add_paragraph(detail["explanation"])
      qout=io.BytesIO();quizdoc.save(qout)
      st.download_button("Descargar evaluación individual Word",qout.getvalue(),"Evaluacion_Competencias.docx","application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+  with tabs[6]:
+   st.subheader("Consultor gerencial con IA generativa")
+   st.write("El modelo interpreta los indicadores ya calculados por Python. Separa hallazgos observados de hipótesis y recomienda acciones priorizadas sin crear cifras nuevas.")
+   api_key=st.secrets.get("OPENAI_API_KEY") if "OPENAI_API_KEY" in st.secrets else None
+   if not api_key:
+    st.warning("La integración está preparada, pero falta configurar una clave de API en Streamlit Cloud.")
+    st.markdown("En Streamlit Cloud: Manage app → Settings → Secrets, agrega:")
+    st.code('OPENAI_API_KEY = "tu_clave_API"',language="toml")
+    st.caption("La clave debe mantenerse en Secrets, no en GitHub ni en el código fuente.")
+   else:
+    if st.button("Generar diagnóstico consultor IA",type="primary",key="generate_ai_consult"):
+     with st.spinner("La IA está analizando los KPIs disponibles…"):
+      try:
+       st.session_state["ai_consultation"]=generate_consultation(k,company,sector,period,api_key=api_key)
+      except Exception as ai_exc:
+       st.error(f"No se pudo completar la consulta IA. Revisa API key, cuota y conexión. Detalle: {ai_exc}")
+    if st.session_state.get("ai_consultation"):
+     st.markdown(st.session_state["ai_consultation"])
+     st.caption("Este análisis se incorpora al informe Word si descargas el informe después de generarlo.")
+
  except Exception as exc:
   st.error(f"No se pudo analizar el archivo. Verifique su formato y estructura. Detalle técnico: {exc}")
 else:
