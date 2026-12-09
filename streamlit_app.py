@@ -199,7 +199,7 @@ if (uploaded or demo_selected) and st.session_state.get("run_analysis",False):
    st.subheader("Consultor analítico basado en reglas")
    st.write("Interpreta los KPI calculados localmente con reglas deterministas; no realiza llamadas externas ni completa datos faltantes.")
    if st.button("Generar diagnóstico analítico",type="primary",key="generate_local_consult"):
-    st.session_state["ai_consultation"]=generate_consultation(k,company,sector,period)
+    st.session_state["ai_consultation"]=generate_consultation(k,company,sector,period,df=df)
    if st.session_state.get("ai_consultation"):
     st.markdown(st.session_state["ai_consultation"])
     st.caption("Diagnóstico reproducible basado en los valores disponibles en el archivo.")
