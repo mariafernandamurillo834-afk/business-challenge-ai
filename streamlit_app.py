@@ -217,10 +217,22 @@ if uploaded or demo_selected:
     st.caption("Modelo simplificado: precio y volumen modifican ingresos; costos cambian con el volumen y el supuesto porcentual. No es pronóstico de demanda.")
    else:st.info("Para simular, la base necesita columnas reconocibles de ingresos y costos totales. No se inventa una línea base.")
   with tabs[4]:
-   st.subheader("Informe adaptado al archivo cargado")
-   st.write("El documento integra los KPIs disponibles, metodología, diagnósticos por área, alertas de calidad, recomendación, estadísticas, gráficos y apéndice tabular limitado.")
-   word=report_doc(df,source_name,company,sector,period,k,issues,st.session_state.get("ai_consultation"))
-   st.download_button("📄 Descargar informe gerencial Word (.docx)",word,"Informe_BUSINESS_CHALLENGE_AI.docx","application/vnd.openxmlformats-officedocument.wordprocessingml.document",type="primary")
+   st.subheader("Informe gerencial descargable en Word")
+   st.write("Genera un documento estructurado con resumen ejecutivo, indicadores, análisis por áreas, decisión recomendada, acciones priorizadas, estadísticas, gráficos y apéndice con los registros fuente.")
+   report_key="generated_word_report"
+   if st.button("📝 Generar informe Word completo",type="primary",key="build_word_report"):
+    with st.spinner(f"Construyendo informe con {len(df):,} registros y gráficos. Esto puede tardar un momento…"):
+     try:
+      word=report_doc(df,source_name,company,sector,period,k,issues,st.session_state.get("ai_consultation"))
+      st.session_state[report_key]=word
+      st.session_state["generated_word_filename"]="Informe_BUSINESS_CHALLENGE_AI.docx"
+      st.success("Informe Word generado correctamente. Ya puedes descargarlo.")
+     except Exception as report_exc:
+      st.session_state.pop(report_key,None)
+      st.error("No se pudo generar el documento Word.")
+      st.exception(report_exc)
+   if st.session_state.get(report_key):
+    st.download_button("⬇️ Descargar informe gerencial Word (.docx)",data=st.session_state[report_key],file_name=st.session_state.get("generated_word_filename","Informe_BUSINESS_CHALLENGE_AI.docx"),mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",type="primary",key="download_word_report")
   with tabs[5]:
    st.subheader("Trivia empresarial y perfil de competencias")
    participant=st.text_input("Nombre del participante",key="participant_name")
