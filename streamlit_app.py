@@ -201,7 +201,7 @@ if uploaded:
     margin_proj=profit_proj/revenue_proj*100 if revenue_proj else None
     c4,c5,c6=st.columns(3);c4.metric("Ingresos proyectados",cop(revenue_proj));c5.metric("Resultado proyectado",cop(profit_proj));c6.metric("Margen proyectado",pct(margin_proj),delta=(margin_proj-k["margin_pct"]) if k["margin_pct"] is not None and margin_proj is not None else None)
     st.caption("Modelo simplificado: precio y volumen modifican ingresos; costos cambian con el volumen y el supuesto porcentual. No es pronóstico de demanda.")
-    else:st.info("Para simular, la base necesita columnas reconocibles de ingresos y costos totales. No se inventa una línea base.")
+   else:st.info("Para simular, la base necesita columnas reconocibles de ingresos y costos totales. No se inventa una línea base.")
   with tabs[4]:
    st.subheader("Informe adaptado al archivo cargado")
    st.write("El documento integra los KPIs disponibles, metodología, diagnósticos por área, alertas de calidad, recomendación, estadísticas, gráficos y apéndice tabular limitado.")
