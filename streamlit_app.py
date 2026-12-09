@@ -1,4 +1,5 @@
 import io
+import hashlib
 from datetime import datetime
 import pandas as pd
 import streamlit as st
@@ -51,6 +52,22 @@ if uploaded or demo_selected:
    if dcol:
     dates=pd.to_datetime(df[dcol],errors="coerce").dropna()
     if not dates.empty:period=f"{dates.min():%d/%m/%Y} a {dates.max():%d/%m/%Y}"
+  # Generación automática de archivos; evita regenerar en cada interacción de Streamlit.
+  if uploaded:
+   report_signature=hashlib.sha256(uploaded.getvalue()).hexdigest()+f"|{company}|{sector}|{period}"
+  else:
+   report_signature=f"demo|{sector}|{demo_rows}|{company}|{period}"
+  if st.session_state.get("report_signature")!=report_signature:
+   st.session_state.pop("generated_word_report",None);st.session_state.pop("generated_excel_report",None)
+   try:
+    with st.spinner("Generando automáticamente los informes ejecutivos Word y Excel…"):
+     st.session_state["generated_word_report"]=report_doc(df,source_name,company,sector,period,k,issues,st.session_state.get("ai_consultation"))
+     st.session_state["generated_excel_report"]=report_excel(df,source_name,company,sector,period,k)
+     st.session_state["report_signature"]=report_signature
+     st.session_state["report_generation_error"]=None
+   except Exception as report_exc:
+    st.session_state["report_generation_error"]=str(report_exc)
+  report_generation_error=st.session_state.get("report_generation_error")
   tabs=st.tabs(["Dashboard ejecutivo","Gestión de datos","Diagnóstico","Simulador","Informe gerencial","Trivia y competencias","Consultor IA"])
   with tabs[0]:
    st.subheader(f"Dashboard · {company} · {sector} · {period}")
@@ -128,38 +145,20 @@ if uploaded or demo_selected:
     st.caption("Modelo simplificado: precio y volumen modifican ingresos; costos cambian con el volumen y el supuesto porcentual. No es pronóstico de demanda.")
    else:st.info("Para simular, la base necesita columnas reconocibles de ingresos y costos totales. No se inventa una línea base.")
   with tabs[4]:
-   st.subheader("Informe gerencial descargable en Word")
-   st.write("Genera un documento estructurado con resumen ejecutivo, indicadores, análisis por áreas, decisión recomendada, acciones priorizadas, estadísticas, gráficos y apéndice con los registros fuente.")
-   report_key="generated_word_report"
-   if st.button("📝 Generar informe Word completo",type="primary",key="build_word_report"):
-    with st.spinner(f"Construyendo informe con {len(df):,} registros y gráficos. Esto puede tardar un momento…"):
-     try:
-      word=report_doc(df,source_name,company,sector,period,k,issues,st.session_state.get("ai_consultation"))
-      st.session_state[report_key]=word
-      st.session_state["generated_word_filename"]="Informe_BUSINESS_CHALLENGE_AI.docx"
-      st.success("Informe Word generado correctamente. Ya puedes descargarlo.")
-     except Exception as report_exc:
-      st.session_state.pop(report_key,None)
-      st.error("No se pudo generar el documento Word.")
-      st.exception(report_exc)
-   if st.session_state.get(report_key):
-    st.download_button("⬇️ Descargar informe gerencial Word (.docx)",data=st.session_state[report_key],file_name=st.session_state.get("generated_word_filename","Informe_BUSINESS_CHALLENGE_AI.docx"),mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",type="primary",key="download_word_report")
-   st.divider()
-   st.subheader("Informe analítico en Excel con gráficos editables")
-   st.caption("Incluye resumen ejecutivo con gráfico financiero, estadística descriptiva, segmentación gráfica y la base completa en una hoja.")
-   excel_key="generated_excel_report"
-   if st.button("📊 Generar informe Excel completo",key="build_excel_report"):
-    with st.spinner("Construyendo libro Excel, gráficos y base íntegra…"):
-     try:
-      xlsx=report_excel(df,source_name,company,sector,period,k)
-      st.session_state[excel_key]=xlsx
-      st.success("Libro Excel generado correctamente.")
-     except Exception as excel_exc:
-      st.session_state.pop(excel_key,None)
-      st.error("No se pudo generar el informe Excel.")
-      st.exception(excel_exc)
-   if st.session_state.get(excel_key):
-    st.download_button("⬇️ Descargar informe analítico Excel (.xlsx)",data=st.session_state[excel_key],file_name="Informe_BUSINESS_CHALLENGE_AI.xlsx",mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",type="primary",key="download_excel_report")
+   st.subheader("Informes ejecutivos listos para descargar")
+   st.caption("Los documentos se generan automáticamente al cargar y analizar la fuente.")
+   if report_generation_error:
+    st.error("No se pudieron generar los informes automáticamente. Detalle técnico:")
+    st.code(report_generation_error)
+   else:
+    word_data=st.session_state.get("generated_word_report")
+    excel_data=st.session_state.get("generated_excel_report")
+    if word_data:
+     st.success("Informe Word ejecutivo generado.")
+     st.download_button("⬇️ Descargar Informe_Ejecutivo.docx",data=word_data,file_name="Informe_Ejecutivo.docx",mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",type="primary",key="download_word_report")
+    if excel_data:
+     st.success("Análisis Excel organizado generado.")
+     st.download_button("⬇️ Descargar Analisis_Empresarial.xlsx",data=excel_data,file_name="Analisis_Empresarial.xlsx",mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",type="primary",key="download_excel_report")
 
   with tabs[5]:
    st.subheader("Trivia empresarial y perfil de competencias")
