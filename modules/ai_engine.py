@@ -1,6 +1,9 @@
-"""Consultor analítico determinista basado exclusivamente en KPIs calculados localmente."""
+"""Motor analítico local: reglas KPI, tendencias descriptivas y detección estadística de valores atípicos."""
+import pandas as pd
+from scipy.stats import zscore
+from modules.kpi_engine import find_column
 
-def generate_consultation(kpis, company="Empresa analizada", sector="No especificado", period="No especificado", **kwargs):
+def generate_consultation(kpis, company="Empresa analizada", sector="No especificado", period="No especificado", df=None, **kwargs):
     lines=[f"## Diagnóstico analítico · {company}",f"Sector: {sector} · Periodo: {period}","", "### Hallazgos calculados"]
     found=0
     def show(label,key,unit=""):
@@ -11,6 +14,36 @@ def generate_consultation(kpis, company="Empresa analizada", sector="No especifi
             found+=1
     show("Ingresos","revenue"," COP");show("Costos","cost"," COP");show("Utilidad","profit"," COP");show("Margen","margin_pct","%")
     show("Crecimiento","growth_pct","%");show("Satisfacción promedio","satisfaction_mean");show("Conversión","conversion_pct","%");show("Ausentismo","absenteeism_pct","%");show("Rotación","turnover_pct","%")
+    lines.append("\\n### Tipo de información / área identificada")
+    area_labels={"revenue":"Finanzas y comercial","cost":"Finanzas","profit":"Finanzas","customers":"Comercial / clientes","satisfaction_mean":"Experiencia del cliente","employees_avg":"Talento humano","absenteeism_pct":"Talento humano","turnover_pct":"Talento humano","marketing_cost":"Marketing"}
+    active=[label for key,label in area_labels.items() if kpis.get(key) is not None]
+    lines.append("- Áreas detectadas por disponibilidad de indicadores: "+(", ".join(dict.fromkeys(active)) if active else "No clasificable con los campos reconocidos; revisar nombres y definición de columnas."))
+    anomaly_items=[]
+    if isinstance(df,pd.DataFrame):
+        numeric_cols=df.select_dtypes(include="number")
+        for col in numeric_cols.columns[:12]:
+            series=pd.to_numeric(numeric_cols[col],errors="coerce").dropna()
+            if len(series)>=10 and series.std(ddof=0)>0:
+                scores=zscore(series, nan_policy="omit")
+                count=int((abs(scores)>3).sum())
+                if count:
+                    anomaly_items.append((str(col),count,len(series)))
+        if anomaly_items:
+            lines.append("\\n### Valores atípicos (detección estadística exploratoria)")
+            for col,count,total in anomaly_items[:4]:
+                lines.append(f"- «{col}»: {count} observación(es) con |z-score| > 3 entre {total} valores numéricos válidos. Son puntos para revisión, no errores confirmados.")
+                recommendations.append((f"Verificar los registros atípicos detectados en «{col}» contra la fuente y el contexto operacional.", "Media"))
+        datecol=find_column(df,"date"); salescol=find_column(df,"revenue")
+        if datecol and salescol:
+            tmp=pd.DataFrame({"fecha":pd.to_datetime(df[datecol],errors="coerce"),"valor":pd.to_numeric(df[salescol],errors="coerce")}).dropna()
+            monthly=tmp.groupby(tmp.fecha.dt.to_period("M").astype(str)).valor.sum().sort_index()
+            if len(monthly)>=3:
+                lines.append("\\n### Tendencia temporal observada")
+                first=float(monthly.iloc[0]);last=float(monthly.iloc[-1])
+                variation=((last/first)-1)*100 if first else None
+                lines.append(f"- La serie mensual tiene {len(monthly)} periodos; entre el primer y último periodo agregado la variación es "+(f"{variation:.2f}%" if variation is not None else "no calculable (base inicial igual a cero)")+". No se interpreta como causalidad.")
+                if variation is not None and variation<0:
+                    recommendations.append(("Revisar los periodos y segmentos que explican la reducción observada en la serie mensual.", "Alta"))
     lines.append("\n### Interpretación mediante reglas")
     recommendations=[]
     margin=kpis.get("margin_pct")
