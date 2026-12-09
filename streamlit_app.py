@@ -75,7 +75,7 @@ if (uploaded or demo_selected) and st.session_state.get("run_analysis",False):
    except Exception as report_exc:
     st.session_state["report_generation_error"]=str(report_exc)
   report_generation_error=st.session_state.get("report_generation_error")
-  tabs=st.tabs(["Dashboard ejecutivo","Gestión de datos","Diagnóstico","Simulador","Informe gerencial","Trivia y competencias","Consultor IA"])
+  tabs=st.tabs(["Dashboard ejecutivo","Gestión de datos","Diagnóstico","Simulador","Informe gerencial","Trivia y competencias","Consultor analítico"])
   with tabs[0]:
    st.subheader(f"Dashboard · {company} · {sector} · {period}")
    metric_specs=[("Ingresos",cop(k["revenue"])),("Costos",cop(k["cost"])),("Utilidad",cop(k["profit"])),("Margen",pct(k["margin_pct"])),("Clientes",fmt(k["customers"])),("Crecimiento",pct(k["growth_pct"])),("Ticket promedio",cop(k["avg_ticket"])),("Satisfacción",fmt(k["satisfaction_mean"]))]
@@ -196,24 +196,13 @@ if (uploaded or demo_selected) and st.session_state.get("run_analysis",False):
      qout=io.BytesIO();quizdoc.save(qout)
      st.download_button("Descargar evaluación individual Word",qout.getvalue(),"Evaluacion_Competencias.docx","application/vnd.openxmlformats-officedocument.wordprocessingml.document")
   with tabs[6]:
-   st.subheader("Consultor gerencial con IA generativa")
-   st.write("El modelo interpreta los indicadores ya calculados por Python. Separa hallazgos observados de hipótesis y recomienda acciones priorizadas sin crear cifras nuevas.")
-   api_key=st.secrets.get("OPENAI_API_KEY") if "OPENAI_API_KEY" in st.secrets else None
-   if not api_key:
-    st.warning("La integración está preparada, pero falta configurar una clave de API en Streamlit Cloud.")
-    st.markdown("En Streamlit Cloud: Manage app → Settings → Secrets, agrega:")
-    st.code('OPENAI_API_KEY = "tu_clave_API"',language="toml")
-    st.caption("La clave debe mantenerse en Secrets, no en GitHub ni en el código fuente.")
-   else:
-    if st.button("Generar diagnóstico consultor IA",type="primary",key="generate_ai_consult"):
-     with st.spinner("La IA está analizando los KPIs disponibles…"):
-      try:
-       st.session_state["ai_consultation"]=generate_consultation(k,company,sector,period,api_key=api_key)
-      except Exception as ai_exc:
-       st.error(f"No se pudo completar la consulta IA. Revisa API key, cuota y conexión. Detalle: {ai_exc}")
-    if st.session_state.get("ai_consultation"):
-     st.markdown(st.session_state["ai_consultation"])
-     st.caption("Este análisis se incorpora al informe Word si descargas el informe después de generarlo.")
+   st.subheader("Consultor analítico basado en reglas")
+   st.write("Interpreta los KPI calculados localmente con reglas deterministas; no realiza llamadas externas ni completa datos faltantes.")
+   if st.button("Generar diagnóstico analítico",type="primary",key="generate_local_consult"):
+    st.session_state["ai_consultation"]=generate_consultation(k,company,sector,period)
+   if st.session_state.get("ai_consultation"):
+    st.markdown(st.session_state["ai_consultation"])
+    st.caption("Diagnóstico reproducible basado en los valores disponibles en el archivo.")
 
  except Exception as exc:
   st.error(f"No se pudo analizar el archivo. Verifique su formato y estructura. Detalle técnico: {exc}")
