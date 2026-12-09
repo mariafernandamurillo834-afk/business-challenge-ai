@@ -151,8 +151,8 @@ def generate_excel_report(df,name,company,sector,period,k):
     for c in dash[7]:c.font=Font(bold=True,color="FFFFFF");c.fill=PatternFill("solid",fgColor=BLUE)
     if kpis:
         chart=BarChart();chart.type="bar";chart.title="Indicadores principales";chart.style=10
-        chart.add_data(Reference(dash,min_col=2,min_row=7,max_row=7+min(len(kpis),8)),titles_from_data=True)
-        chart.set_categories(Reference(dash,min_col=1,min_row=8,max_row=7+min(len(kpis),8)));chart.height=8;chart.width=15;dash.add_chart(chart,"D2")
+        chart.add_data(Reference(dash,min_col=2,min_row=8,max_row=8+min(len(kpis),8)),titles_from_data=True)
+        chart.set_categories(Reference(dash,min_col=1,min_row=9,max_row=8+min(len(kpis),8)));chart.height=8;chart.width=15;dash.add_chart(chart,"D2")
     dataws=wb.create_sheet("Datos")
     dataws.append([str(c) for c in df.columns])
     for row in df.astype(object).where(pd.notna(df),None).itertuples(index=False,name=None):dataws.append(list(row))
