@@ -9,6 +9,7 @@ from modules.kpi_engine import calculate_kpis, find_column, ALIASES, missing_req
 from modules.data_validation import validate_data
 from modules.quiz_engine import QUESTIONS, evaluate
 from modules.ai_engine import generate_consultation
+from modules.sample_data import generate_demo
 
 st.set_page_config(page_title="BUSINESS CHALLENGE AI",page_icon="📊",layout="wide")
 st.markdown("""<style>
@@ -205,7 +206,7 @@ if uploaded:
   with tabs[4]:
    st.subheader("Informe adaptado al archivo cargado")
    st.write("El documento integra los KPIs disponibles, metodología, diagnósticos por área, alertas de calidad, recomendación, estadísticas, gráficos y apéndice tabular limitado.")
-   word=report_doc(df,uploaded.name,company,sector,period,k,issues,st.session_state.get("ai_consultation"))
+   word=report_doc(df,source_name,company,sector,period,k,issues,st.session_state.get("ai_consultation"))
    st.download_button("📄 Descargar informe gerencial Word (.docx)",word,"Informe_BUSINESS_CHALLENGE_AI.docx","application/vnd.openxmlformats-officedocument.wordprocessingml.document",type="primary")
   with tabs[5]:
    st.subheader("Trivia empresarial y perfil de competencias")
