@@ -93,7 +93,7 @@ def report_doc(df,name,company,sector,period,k,validation,ai_analysis=None):
   doc.add_paragraph(f"{col} | Tipo: {df[col].dtype} | Nulos: {int(df[col].isna().sum())} | Únicos: {int(df[col].nunique(dropna=True))}")
  if ai_analysis:
   doc.add_heading("9. Consultoría generativa basada en evidencia",1)
-  for paragraph in ai_analysis.split("\\n"):
+  for paragraph in ai_analysis.splitlines():
    if paragraph.strip():doc.add_paragraph(paragraph.strip())
  doc.add_heading("10. Apéndice: registros fuente",1)
  cap=120
