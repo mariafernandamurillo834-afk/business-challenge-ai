@@ -133,7 +133,7 @@ def report_excel(df,name,company,sector,period,k):
  for cell in ws[8]:
   cell.font=Font(bold=True,color="FFFFFF");cell.fill=PatternFill("solid",fgColor="2563EB")
  chart=BarChart();chart.type="bar";chart.style=10;chart.title="Indicadores financieros (COP)";chart.y_axis.title="Indicador";chart.x_axis.title="Valor"
- data=Reference(ws,min_col=2,min_row=9,max_row=12);cats=Reference(ws,min_col=1,min_row=9,max_row=12);chart.add_data(data,titles_from_data=False);chart.set_categories(cats);chart.height=8;chart.width=16;ws.add_chart(chart,"D2")
+ data=Reference(ws,min_col=2,min_row=9,max_row=11);cats=Reference(ws,min_col=1,min_row=9,max_row=11);chart.add_data(data,titles_from_data=False);chart.set_categories(cats);chart.height=8;chart.width=16;ws.add_chart(chart,"D2")
  num=df.select_dtypes(include="number")
  desc=num.describe().transpose().round(3).reset_index() if not num.empty else pd.DataFrame(columns=["Variable"])
  sd=wb.create_sheet("Estadística descriptiva")
