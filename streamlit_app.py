@@ -280,6 +280,23 @@ if uploaded or demo_selected:
       st.exception(report_exc)
    if st.session_state.get(report_key):
     st.download_button("⬇️ Descargar informe gerencial Word (.docx)",data=st.session_state[report_key],file_name=st.session_state.get("generated_word_filename","Informe_BUSINESS_CHALLENGE_AI.docx"),mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",type="primary",key="download_word_report")
+   st.divider()
+   st.subheader("Informe analítico en Excel con gráficos editables")
+   st.caption("Incluye resumen ejecutivo con gráfico financiero, estadística descriptiva, segmentación gráfica y la base completa en una hoja.")
+   excel_key="generated_excel_report"
+   if st.button("📊 Generar informe Excel completo",key="build_excel_report"):
+    with st.spinner("Construyendo libro Excel, gráficos y base íntegra…"):
+     try:
+      xlsx=report_excel(df,source_name,company,sector,period,k)
+      st.session_state[excel_key]=xlsx
+      st.success("Libro Excel generado correctamente.")
+     except Exception as excel_exc:
+      st.session_state.pop(excel_key,None)
+      st.error("No se pudo generar el informe Excel.")
+      st.exception(excel_exc)
+   if st.session_state.get(excel_key):
+    st.download_button("⬇️ Descargar informe analítico Excel (.xlsx)",data=st.session_state[excel_key],file_name="Informe_BUSINESS_CHALLENGE_AI.xlsx",mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",type="primary",key="download_excel_report")
+
   with tabs[5]:
    st.subheader("Trivia empresarial y perfil de competencias")
    participant=st.text_input("Nombre del participante",key="participant_name")
