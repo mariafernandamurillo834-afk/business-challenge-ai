@@ -36,7 +36,7 @@ def report_doc(df,name,company,sector,period,k,validation):
  doc.add_paragraph("Los indicadores se calculan mediante reglas deterministas en Python, usando las columnas identificadas por alias. No se sustituyen datos ausentes por cero en las métricas; los indicadores que no cuentan con campos suficientes se presentan como no disponibles. Crecimiento compara los dos últimos periodos mensuales completos identificables en el archivo.")
  doc.add_paragraph("Variables detectadas: "+(", ".join(f"{key}: {value}" for key,value in k["columns"].items()) or "No se detectaron columnas con alias reconocidos."))
  doc.add_heading("3. Diagnóstico por áreas",1)
- groups={"Finanzas":["revenue","cost","profit","margin_pct","cashflow","break_even","debt_ratio_pct"],"Comercial":["customers","avg_ticket","units","growth_pct"],"Marketing":["marketing_cost","cac"],"Experiencia cliente":["satisfaction_mean"],"Datos y operación":["records","variables","missing_cells","duplicate_rows"]}
+ groups={"Finanzas":["revenue","cost","profit","margin_pct","cashflow","break_even","debt_ratio_pct"],"Comercial":["customers","avg_ticket","units","growth_pct","conversion_pct"],"Marketing":["marketing_cost","cac"],"Experiencia cliente":["satisfaction_mean"],"Talento humano":["employees_avg","turnover_pct","absenteeism_pct","productivity_per_employee","performance_mean"],"Datos y operación":["records","variables","missing_cells","duplicate_rows"]}
  for group,keys in groups.items():
   doc.add_heading(group,2)
   available=[(key,k.get(key)) for key in keys if k.get(key) is not None]
@@ -160,7 +160,7 @@ if uploaded:
    st.json(k["columns"])
   with tabs[2]:
    st.subheader("Diagnóstico por áreas · solo métricas con campos disponibles")
-   areas={"Finanzas":["revenue","cost","profit","margin_pct","cashflow","break_even","debt_ratio_pct"],"Comercial":["customers","avg_ticket","units","growth_pct"],"Marketing":["marketing_cost","cac"],"Operaciones":["units","cost"],"Talento humano":["employees","absence","turnover"],"Experiencia cliente":["satisfaction_mean"]}
+   areas={"Finanzas":["revenue","cost","profit","margin_pct","cashflow","break_even","debt_ratio_pct"],"Comercial":["customers","avg_ticket","units","growth_pct","conversion_pct"],"Marketing":["marketing_cost","cac"],"Operaciones":["units","cost"],"Talento humano":["employees_avg","absenteeism_pct","turnover_pct","productivity_per_employee","performance_mean"],"Experiencia cliente":["satisfaction_mean"]}
    for area,keys in areas.items():
     with st.expander(area,expanded=(area=="Finanzas")):
      available=[key for key in keys if k.get(key) is not None]
@@ -168,6 +168,14 @@ if uploaded:
       st.write({key:k[key] for key in available})
      else:
       st.info("No se calculan indicadores en esta área: faltan variables requeridas. Consulte la lista de campos que serían necesarios.")
+   st.subheader("Resultados comerciales por segmento (cuando los campos existen)")
+   for segment in ["product","seller","region","channel"]:
+    segment_data=k.get(f"sales_by_{segment}")
+    if segment_data:
+     st.write(f"Ventas agregadas por {segment}:")
+     st.dataframe(pd.DataFrame(list(segment_data.items()),columns=["Segmento","Ventas"]),use_container_width=True)
+    else:
+     st.caption(f"No se calcula ventas por {segment}: falta una columna de segmento reconocible o ventas.")
    missing=missing_requirements(df)
    st.subheader("Información adicional necesaria")
    if missing:
