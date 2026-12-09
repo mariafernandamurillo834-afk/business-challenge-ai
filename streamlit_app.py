@@ -36,7 +36,10 @@ with st.sidebar:
  demo_selected=st.checkbox("Generar base empresarial sintética",value=False)
  demo_rows=st.select_slider("Número de registros de demostración",options=[100,250,500,1000],value=1000,disabled=not demo_selected)
  st.caption("Utiliza datos autorizados y anonimizados. No cargues información personal sensible.")
-if uploaded or demo_selected:
+ def start_analysis():
+  st.session_state["run_analysis"]=True
+ st.button("🔎 Analizar y generar informes",type="primary",use_container_width=True,on_click=start_analysis,disabled=not (uploaded or demo_selected))
+if (uploaded or demo_selected) and st.session_state.get("run_analysis",False):
  try:
   if uploaded:
    source_name=uploaded.name
@@ -215,4 +218,4 @@ if uploaded or demo_selected:
  except Exception as exc:
   st.error(f"No se pudo analizar el archivo. Verifique su formato y estructura. Detalle técnico: {exc}")
 else:
- st.info("Carga un Excel/CSV o activa la base sintética de demostración para analizar, evaluar y descargar el informe Word.")
+ st.info("Carga un Excel/CSV o activa la base sintética y presiona «Analizar y generar informes». Se crearán automáticamente el Word ejecutivo y el Excel para descargar.")
