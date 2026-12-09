@@ -119,8 +119,9 @@ with st.sidebar:
  st.caption("Utiliza datos autorizados y anonimizados. No cargues información personal sensible.")
 if uploaded:
  try:
+  source_name=uploaded.name
   df=pd.read_csv(uploaded,encoding="utf-8-sig") if uploaded.name.lower().endswith(".csv") else pd.read_excel(uploaded)
-  st.success(f"Fuente activa: {uploaded.name} | {len(df):,} filas × {len(df.columns)} columnas")
+  st.success(f"Fuente activa: {source_name} | {len(df):,} filas × {len(df.columns)} columnas")
   k=calculate_kpis(df);issues=validate_data(df)
   if period=="Detectar desde archivo / no especificado":
    dcol=find_column(df,"date")
