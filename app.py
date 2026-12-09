@@ -4,6 +4,8 @@ import io
 from datetime import datetime
 from openpyxl.styles import Font, PatternFill, Alignment
 from openpyxl.utils import get_column_letter
+from docx import Document
+from docx.shared import Inches, Pt, RGBColor
 from agentes.analista import resumir_datos
 from agentes.auditor import revisar_datos
 from agentes.simulador import analizar_empresa
@@ -106,63 +108,101 @@ def generar_recomendacion(metrics, rol):
     return decision, hallazgos, acciones, kpis, enfoques.get(rol, "")
 
 
-def construir_informe_excel(df, archivo_nombre, rol, metrics, decision, hallazgos, acciones, kpis, enfoque):
-    """Genera libro Excel con informe ejecutivo, diagnóstico, plan y datos fuente."""
-    output = io.BytesIO()
-    missing = df.isna().sum()
-    total_cells = max(df.shape[0] * df.shape[1], 1)
-    quality = pd.DataFrame({
-        "Variable": df.columns.astype(str),
-        "Tipo de dato": df.dtypes.astype(str).values,
-        "Registros válidos": df.notna().sum().values,
-        "Valores vacíos": missing.values,
-        "Porcentaje vacío": (missing / max(len(df), 1) * 100).round(2).values,
-        "Valores únicos": df.nunique(dropna=True).values
-    })
+def construir_informe_word(df, archivo_nombre, rol, metrics, decision, hallazgos, acciones, kpis, enfoque):
+    """Crea un informe Word estructurado con análisis y recomendaciones."""
+    doc = Document()
+    section = doc.sections[0]
+    section.top_margin = Inches(0.65)
+    section.bottom_margin = Inches(0.65)
+    section.left_margin = Inches(0.8)
+    section.right_margin = Inches(0.8)
+
+    normal = doc.styles["Normal"]
+    normal.font.name = "Calibri"
+    normal.font.size = Pt(10)
+    normal.font.color.rgb = RGBColor(45, 55, 72)
+    title = doc.add_heading("INFORME DE ANÁLISIS GERENCIAL", 0)
+    title.style.font.color.rgb = RGBColor(36, 59, 83)
+    doc.add_paragraph("BUSINESS CHALLENGE AI | Diagnóstico y recomendaciones de mejora")
+    doc.add_paragraph(f"Archivo analizado: {archivo_nombre}")
+    doc.add_paragraph(f"Fecha de generación: {datetime.now().strftime('%d/%m/%Y %H:%M')}")
+    doc.add_paragraph(f"Enfoque gerencial: {rol}")
+
+    doc.add_heading("1. Resumen ejecutivo", level=1)
+    table = doc.add_table(rows=0, cols=2)
+    table.style = "Light Shading Accent 1"
+    overview = [
+        ("Registros analizados", f"{len(df):,}"),
+        ("Variables", str(len(df.columns))),
+        ("Valores vacíos", f"{int(df.isna().sum().sum()):,}"),
+        ("Completitud de la base", f"{(1-df.isna().sum().sum()/max(df.shape[0]*df.shape[1],1))*100:.2f}%"),
+        ("Ventas agregadas", moneda(metrics.get("sales"))),
+        ("Utilidad bruta", moneda(metrics.get("profit"))),
+        ("Margen bruto", "No reconocido" if metrics.get("margin") is None else f"{metrics['margin']:.2f}%"),
+        ("Satisfacción promedio", "No reconocida" if metrics.get("satisfaction") is None else f"{metrics['satisfaction']:.2f}/5")
+    ]
+    for key, value in overview:
+        cells = table.add_row().cells
+        cells[0].text, cells[1].text = key, value
+
+    doc.add_heading("2. Diagnóstico y hallazgos", level=1)
+    if hallazgos:
+        for item in hallazgos:
+            doc.add_paragraph(item, style="List Bullet")
+    else:
+        doc.add_paragraph("No se identificaron hallazgos específicos a partir de los indicadores reconocidos.")
+    doc.add_paragraph("El diagnóstico se basa en las columnas y métricas disponibles en el archivo. Las variables que no pudieron reconocerse se consideran no disponibles, no como valores iguales a cero.")
+
+    doc.add_heading("3. Decisión gerencial recomendada", level=1)
+    p = doc.add_paragraph()
+    run = p.add_run(decision)
+    run.bold = True
+    run.font.color.rgb = RGBColor(36, 59, 83)
+    doc.add_paragraph("Razonamiento: la decisión prioriza el hallazgo de mayor relevancia identificado en los datos disponibles. Debe contrastarse con el contexto operativo y estratégico real de la organización.")
+
+    doc.add_heading("4. Recomendaciones de mejora y plan de acción", level=1)
+    for idx, action in enumerate(acciones, start=1):
+        doc.add_heading(f"Recomendación {idx}", level=2)
+        doc.add_paragraph(action)
+        doc.add_paragraph("Responsable sugerido: por asignar | Plazo: definir según urgencia | Resultado esperado: atender la causa identificada y verificar el impacto.")
+
+    doc.add_heading("5. Enfoque según el perfil gerencial", level=1)
+    doc.add_paragraph(enfoque)
+
+    doc.add_heading("6. Indicadores para seguimiento (KPI)", level=1)
+    kt = doc.add_table(rows=1, cols=4)
+    kt.style = "Light Shading Accent 1"
+    headers = ["Indicador", "Valor actual", "Meta", "Frecuencia"]
+    for i, h in enumerate(headers):
+        kt.rows[0].cells[i].text = h
+    for kpi in kpis:
+        cells = kt.add_row().cells
+        cells[0].text = str(kpi)
+        cells[1].text = "Completar"
+        cells[2].text = "Definir"
+        cells[3].text = "Semanal o mensual"
+
+    doc.add_heading("7. Calidad y limitaciones de la información", level=1)
+    doc.add_paragraph(f"La base contiene {len(df):,} registros y {len(df.columns)} columnas. Se encontraron {int(df.isna().sum().sum()):,} celdas vacías.")
     numeric = df.select_dtypes(include="number")
-    stats = numeric.describe().transpose().reset_index().rename(columns={"index":"Variable"}).round(3) if not numeric.empty else pd.DataFrame({"Nota":["No se identificaron variables numéricas."]})
-    executive = pd.DataFrame([
-        ["Archivo analizado", archivo_nombre], ["Fecha del informe", datetime.now().strftime("%d/%m/%Y %H:%M")],
-        ["Perfil gerencial", rol], ["Registros", len(df)], ["Variables", len(df.columns)],
-        ["Completitud global (%)", round((1-df.isna().sum().sum()/total_cells)*100,2)],
-        ["Ventas agregadas", metrics.get("sales")], ["Utilidad bruta", metrics.get("profit")],
-        ["Margen bruto (%)", metrics.get("margin")], ["Satisfacción promedio", metrics.get("satisfaction")],
-        ["Decisión recomendada", decision], ["Orientación del cargo", enfoque]
-    ], columns=["Elemento","Resultado"])
-    findings = pd.DataFrame({"Hallazgo": hallazgos or ["No se identificaron hallazgos específicos."]})
-    action_plan = pd.DataFrame({"Prioridad":range(1,len(acciones)+1),"Acción recomendada":acciones,
-        "Responsable (completar)":["Por asignar"]*len(acciones),"Fecha objetivo (completar)":["Por definir"]*len(acciones),"Estado":["Pendiente"]*len(acciones)})
-    kpi_sheet = pd.DataFrame({"Indicador KPI":kpis,"Valor actual (completar)":["Por medir"]*len(kpis),
-        "Meta (completar)":["Por definir"]*len(kpis),"Frecuencia":["Semanal/mensual"]*len(kpis)})
-    with pd.ExcelWriter(output, engine="openpyxl") as writer:
-        sheets = {
-            "Resumen ejecutivo":executive, "Hallazgos":findings, "Plan de acción":action_plan,
-            "Indicadores KPI":kpi_sheet, "Calidad de datos":quality,
-            "Estadística descriptiva":stats, "Datos originales":df
-        }
-        for name, data in sheets.items():
-            data.to_excel(writer, sheet_name=name, index=False, startrow=2)
-        for name, ws in writer.book._sheets and [(s,writer.book[s]) for s in sheets]:
-            ws["A1"] = "BUSINESS CHALLENGE AI | " + name.upper()
-            ws["A1"].font = Font(bold=True, size=14, color="FFFFFF")
-            ws["A1"].fill = PatternFill("solid", fgColor="243B53")
-            ws.merge_cells(start_row=1,start_column=1,end_row=1,end_column=max(ws.max_column,2))
-            ws.row_dimensions[1].height=26
-            for cell in ws[3]:
-                cell.font = Font(bold=True,color="FFFFFF")
-                cell.fill = PatternFill("solid",fgColor="486581")
-                cell.alignment = Alignment(wrap_text=True,vertical="center")
-            ws.freeze_panes="A4"
-            if ws.max_row >= 3:
-                ws.auto_filter.ref=f"A3:{get_column_letter(ws.max_column)}{ws.max_row}"
-            for col in range(1,ws.max_column+1):
-                letter=get_column_letter(col)
-                width=min(max(max((len(str(x.value)) for x in ws[letter] if x.value is not None),default=10)+2,14),55)
-                ws.column_dimensions[letter].width=width
-                for cell in ws[letter]:
-                    cell.alignment=Alignment(vertical="top",wrap_text=True)
+    if not numeric.empty:
+        doc.add_paragraph("Resumen descriptivo de las variables numéricas:")
+        stat_table = doc.add_table(rows=1, cols=6)
+        stat_table.style = "Light Shading Accent 1"
+        for i, header in enumerate(["Variable", "Media", "Desv. estándar", "Mínimo", "Mediana", "Máximo"]):
+            stat_table.rows[0].cells[i].text = header
+        desc = numeric.describe().transpose()
+        for variable, row in desc.iterrows():
+            cells = stat_table.add_row().cells
+            vals = [str(variable), row.get("mean"), row.get("std"), row.get("min"), row.get("50%"), row.get("max")]
+            for i, val in enumerate(vals):
+                cells[i].text = "—" if pd.isna(val) else (f"{val:,.2f}" if isinstance(val,(int,float)) else str(val))
+    doc.add_paragraph("Nota: las recomendaciones constituyen orientación gerencial de carácter académico. No representan una predicción ni sustituyen la validación por responsables de la empresa.")
+    output = io.BytesIO()
+    doc.save(output)
     output.seek(0)
     return output.getvalue()
+
 
 st.title("📊 BUSINESS CHALLENGE AI")
 st.subheader("Analizador y orientador de decisiones empresariales")
@@ -244,10 +284,10 @@ if df is not None and metrics is not None:
         {"Sección":"Enfoque del cargo","Detalle":enfoque},
         *[{"Sección":"KPI de seguimiento","Detalle":x} for x in kpis]
     ])
-    excel_informe = construir_informe_excel(df, archivo.name, rol, metrics, decision, hallazgos, acciones, kpis, enfoque)
-    st.download_button("📥 Descargar informe gerencial completo (Excel)", excel_informe,
-                       file_name="Informe_Gerencial_BUSINESS_CHALLENGE_AI.xlsx",
-                       mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    word_informe = construir_informe_word(df, archivo.name, rol, metrics, decision, hallazgos, acciones, kpis, enfoque)
+    st.download_button("📥 Descargar informe gerencial y recomendaciones (Word)", word_informe,
+                       file_name="Informe_Gerencial_BUSINESS_CHALLENGE_AI.docx",
+                       mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                        type="primary", use_container_width=True)
 elif archivo is None:
     st.info("Cuando cargues la base, aquí aparecerá directamente la decisión recomendada y el análisis de qué debería hacer la empresa.")
