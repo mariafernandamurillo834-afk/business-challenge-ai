@@ -367,10 +367,10 @@ st.header("🎯 5. Trivia gerencial: evalúa tu toma de decisiones")
 st.write("Responde cinco situaciones empresariales. Al finalizar, el simulador estimará tu fortaleza gerencial predominante y tu nivel de desempeño según las respuestas.")
 TRIVIA = [
     {"q":"La empresa presenta un margen bruto bajo. ¿Qué decisión tomarías primero?","choices":["Aplicar descuentos generales para vender más","Desglosar costos y rentabilidad por producto y revisar costos críticos","Aumentar publicidad sin analizar costos"],"correct":1,"area":"Finanzas"},
-    {"q":"La satisfacción del cliente está disminuyendo. ¿Cuál es la mejor respuesta inicial?","Aplicar un descuento masivo","Ignorar comentarios aislados","Analizar quejas recurrentes y corregir causas del servicio"],"correct":2,"area":"Experiencia del cliente"},
-    {"q":"El 80% de las ventas depende de un solo canal. ¿Qué harías?","Probar canales alternativos con presupuesto piloto y medir conversión","Abandonar inmediatamente el canal principal","Invertir todo el presupuesto en el canal dominante"],"correct":0,"area":"Marketing y estrategia"},
-    {"q":"Se presentan demoras repetidas en la operación. ¿Cómo actuarías?","Pedir al equipo que trabaje más rápido sin revisar el proceso","Mapear el proceso, ubicar cuellos de botella y medir tiempos","Cambiar todo el personal de inmediato"],"correct":1,"area":"Operaciones"},
-    {"q":"Un equipo no alcanza sus metas y muestra desmotivación. ¿Qué priorizarías?","Sancionar al equipo sin investigar","Aumentar metas para presionar","Escuchar al equipo, identificar brechas y acordar capacitación y seguimiento"],"correct":2,"area":"Liderazgo y talento humano"}
+    {"q":"La satisfacción del cliente está disminuyendo. ¿Cuál es la mejor respuesta inicial?","choices":["Aplicar un descuento masivo","Ignorar comentarios aislados","Analizar quejas recurrentes y corregir causas del servicio"],"correct":2,"area":"Experiencia del cliente"},
+    {"q":"El 80% de las ventas depende de un solo canal. ¿Qué harías?","choices":["Probar canales alternativos con presupuesto piloto y medir conversión","Abandonar inmediatamente el canal principal","Invertir todo el presupuesto en el canal dominante"],"correct":0,"area":"Marketing y estrategia"},
+    {"q":"Se presentan demoras repetidas en la operación. ¿Cómo actuarías?","choices":["Pedir al equipo que trabaje más rápido sin revisar el proceso","Mapear el proceso, ubicar cuellos de botella y medir tiempos","Cambiar todo el personal de inmediato"],"correct":1,"area":"Operaciones"},
+    {"q":"Un equipo no alcanza sus metas y muestra desmotivación. ¿Qué priorizarías?","choices":["Sancionar al equipo sin investigar","Aumentar metas para presionar","Escuchar al equipo, identificar brechas y acordar capacitación y seguimiento"],"correct":2,"area":"Liderazgo y talento humano"}
 ]
 with st.form("trivia_gerencial_form"):
     trivia_answers = []
