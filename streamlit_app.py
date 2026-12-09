@@ -97,14 +97,18 @@ def report_doc(df,name,company,sector,period,k,validation,ai_analysis=None):
   for paragraph in ai_analysis.splitlines():
    if paragraph.strip():doc.add_paragraph(paragraph.strip())
  doc.add_heading("10. Apéndice: registros fuente",1)
- cap=120
- doc.add_paragraph(f"Vista tabular de hasta {cap} registros para conservar legibilidad. Para el dataset completo y sin recorte, descarga el Excel procesado.")
- appendix=df.head(cap).astype(str)
+ doc.add_paragraph(f"Se incluyen los {len(df):,} registros completos de la fuente analizada. El cálculo de indicadores utiliza la base íntegra; no se limita a una muestra.")
+ appendix=df.astype(str)
  table=doc.add_table(rows=1,cols=len(df.columns));table.style="Table Grid"
- for j,col in enumerate(df.columns):table.rows[0].cells[j].text=str(col)
+ for j,col in enumerate(df.columns):
+  table.rows[0].cells[j].text=str(col)
+  for run in table.rows[0].cells[j].paragraphs[0].runs:run.font.size=Pt(6)
  for _,row in appendix.iterrows():
   cells=table.add_row().cells
-  for j,val in enumerate(row):cells[j].text=str(val)[:160]
+  for j,val in enumerate(row):
+   cells[j].text=str(val)[:250]
+   for paragraph in cells[j].paragraphs:
+    for run in paragraph.runs:run.font.size=Pt(6)
  doc.add_paragraph("La recomendación es una orientación analítica y no una predicción causal. Validar supuestos, contexto, materialidad y metas con la dirección.")
  out=io.BytesIO();doc.save(out);return out.getvalue()
 
@@ -116,11 +120,18 @@ with st.sidebar:
  sector=st.selectbox("Sector económico",["No especificado","Comercio","Servicios","Manufactura","Turismo y hotelería","Educación","Salud","Tecnología","Otro"])
  period=st.text_input("Periodo analizado","Detectar desde archivo / no especificado")
  uploaded=st.file_uploader("Carga Excel (.xlsx) o CSV",type=["xlsx","csv"])
+ demo_selected=st.checkbox("Generar base empresarial sintética",value=False)
+ demo_rows=st.select_slider("Número de registros de demostración",options=[100,250,500,1000],value=1000,disabled=not demo_selected)
  st.caption("Utiliza datos autorizados y anonimizados. No cargues información personal sensible.")
-if uploaded:
+if uploaded or demo_selected:
  try:
-  source_name=uploaded.name
-  df=pd.read_csv(uploaded,encoding="utf-8-sig") if uploaded.name.lower().endswith(".csv") else pd.read_excel(uploaded)
+  if uploaded:
+   source_name=uploaded.name
+   df=pd.read_csv(uploaded,encoding="utf-8-sig") if uploaded.name.lower().endswith(".csv") else pd.read_excel(uploaded)
+  else:
+   source_name=f"BASE SINTÉTICA DE DEMOSTRACIÓN · {sector} · {demo_rows:,} registros"
+   df=generate_demo(sector,rows=demo_rows)
+   st.warning("Esta base es sintética; no representa respuestas ni registros reales.")
   st.success(f"Fuente activa: {source_name} | {len(df):,} filas × {len(df.columns)} columnas")
   k=calculate_kpis(df);issues=validate_data(df)
   if period=="Detectar desde archivo / no especificado":
@@ -260,4 +271,4 @@ if uploaded:
  except Exception as exc:
   st.error(f"No se pudo analizar el archivo. Verifique su formato y estructura. Detalle técnico: {exc}")
 else:
- st.info("Carga un archivo para activar el dashboard, diagnóstico, simulador e informe.")
+ st.info("Carga un Excel/CSV o activa la base sintética de demostración para analizar, evaluar y descargar el informe Word.")
