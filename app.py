@@ -101,6 +101,65 @@ def generar_recomendacion(metrics, rol):
     }
     return decision, hallazgos, acciones, kpis, enfoques.get(rol, "")
 
+
+def construir_informe_excel(df, archivo_nombre, rol, metrics, decision, hallazgos, acciones, kpis, enfoque):
+    """Genera libro Excel con informe ejecutivo, diagnóstico, plan y datos fuente."""
+    output = io.BytesIO()
+    missing = df.isna().sum()
+    total_cells = max(df.shape[0] * df.shape[1], 1)
+    quality = pd.DataFrame({
+        "Variable": df.columns.astype(str),
+        "Tipo de dato": df.dtypes.astype(str).values,
+        "Registros válidos": df.notna().sum().values,
+        "Valores vacíos": missing.values,
+        "Porcentaje vacío": (missing / max(len(df), 1) * 100).round(2).values,
+        "Valores únicos": df.nunique(dropna=True).values
+    })
+    numeric = df.select_dtypes(include="number")
+    stats = numeric.describe().transpose().reset_index().rename(columns={"index":"Variable"}).round(3) if not numeric.empty else pd.DataFrame({"Nota":["No se identificaron variables numéricas."]})
+    executive = pd.DataFrame([
+        ["Archivo analizado", archivo_nombre], ["Fecha del informe", datetime.now().strftime("%d/%m/%Y %H:%M")],
+        ["Perfil gerencial", rol], ["Registros", len(df)], ["Variables", len(df.columns)],
+        ["Completitud global (%)", round((1-df.isna().sum().sum()/total_cells)*100,2)],
+        ["Ventas agregadas", metrics.get("sales")], ["Utilidad bruta", metrics.get("profit")],
+        ["Margen bruto (%)", metrics.get("margin")], ["Satisfacción promedio", metrics.get("satisfaction")],
+        ["Decisión recomendada", decision], ["Orientación del cargo", enfoque]
+    ], columns=["Elemento","Resultado"])
+    findings = pd.DataFrame({"Hallazgo": hallazgos or ["No se identificaron hallazgos específicos."]})
+    action_plan = pd.DataFrame({"Prioridad":range(1,len(acciones)+1),"Acción recomendada":acciones,
+        "Responsable (completar)":["Por asignar"]*len(acciones),"Fecha objetivo (completar)":["Por definir"]*len(acciones),"Estado":["Pendiente"]*len(acciones)})
+    kpi_sheet = pd.DataFrame({"Indicador KPI":kpis,"Valor actual (completar)":["Por medir"]*len(kpis),
+        "Meta (completar)":["Por definir"]*len(kpis),"Frecuencia":["Semanal/mensual"]*len(kpis)})
+    with pd.ExcelWriter(output, engine="openpyxl") as writer:
+        sheets = {
+            "Resumen ejecutivo":executive, "Hallazgos":findings, "Plan de acción":action_plan,
+            "Indicadores KPI":kpi_sheet, "Calidad de datos":quality,
+            "Estadística descriptiva":stats, "Datos originales":df
+        }
+        for name, data in sheets.items():
+            data.to_excel(writer, sheet_name=name, index=False, startrow=2)
+        for name, ws in writer.book._sheets and [(s,writer.book[s]) for s in sheets]:
+            ws["A1"] = "BUSINESS CHALLENGE AI | " + name.upper()
+            ws["A1"].font = Font(bold=True, size=14, color="FFFFFF")
+            ws["A1"].fill = PatternFill("solid", fgColor="243B53")
+            ws.merge_cells(start_row=1,start_column=1,end_row=1,end_column=max(ws.max_column,2))
+            ws.row_dimensions[1].height=26
+            for cell in ws[3]:
+                cell.font = Font(bold=True,color="FFFFFF")
+                cell.fill = PatternFill("solid",fgColor="486581")
+                cell.alignment = Alignment(wrap_text=True,vertical="center")
+            ws.freeze_panes="A4"
+            if ws.max_row >= 3:
+                ws.auto_filter.ref=f"A3:{get_column_letter(ws.max_column)}{ws.max_row}"
+            for col in range(1,ws.max_column+1):
+                letter=get_column_letter(col)
+                width=min(max(max((len(str(x.value)) for x in ws[letter] if x.value is not None),default=10)+2,14),55)
+                ws.column_dimensions[letter].width=width
+                for cell in ws[letter]:
+                    cell.alignment=Alignment(vertical="top",wrap_text=True)
+    output.seek(0)
+    return output.getvalue()
+
 st.title("📊 BUSINESS CHALLENGE AI")
 st.subheader("Analizador y orientador de decisiones empresariales")
 st.write("Carga la base de datos de una empresa y el sistema te entregará automáticamente un diagnóstico, una decisión gerencial recomendada y un plan de acción sustentado en los indicadores disponibles.")
@@ -181,8 +240,11 @@ if df is not None and metrics is not None:
         {"Sección":"Enfoque del cargo","Detalle":enfoque},
         *[{"Sección":"KPI de seguimiento","Detalle":x} for x in kpis]
     ])
-    st.download_button("📥 Descargar análisis y plan de acción (CSV)", informe.to_csv(index=False).encode("utf-8-sig"),
-                      file_name="analisis_decision_gerencial.csv", mime="text/csv")
+    excel_informe = construir_informe_excel(df, archivo.name, rol, metrics, decision, hallazgos, acciones, kpis, enfoque)
+    st.download_button("📥 Descargar informe gerencial completo (Excel)", excel_informe,
+                       file_name="Informe_Gerencial_BUSINESS_CHALLENGE_AI.xlsx",
+                       mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                       type="primary", use_container_width=True)
 elif archivo is None:
     st.info("Cuando cargues la base, aquí aparecerá directamente la decisión recomendada y el análisis de qué debería hacer la empresa.")
 
