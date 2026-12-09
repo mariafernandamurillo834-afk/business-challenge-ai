@@ -6,6 +6,7 @@ from openpyxl.styles import Font, PatternFill, Alignment
 from openpyxl.utils import get_column_letter
 from docx import Document
 from docx.shared import Inches, Pt, RGBColor
+import matplotlib.pyplot as plt
 from agentes.analista import resumir_datos
 from agentes.auditor import revisar_datos
 from agentes.simulador import analizar_empresa
@@ -193,7 +194,50 @@ def construir_informe_word(df, archivo_nombre, rol, metrics, decision, hallazgos
         cells[2].text = "Definir"
         cells[3].text = "Semanal o mensual"
 
-    doc.add_heading("7. Calidad y limitaciones de la información", level=1)
+    doc.add_heading("7. Gráficos para interpretación de resultados", level=1)
+    # Gráficos construidos directamente desde la base cargada.
+    chart_buffers = []
+    numeric_chart_cols = list(df.select_dtypes(include="number").columns)[:3]
+    for col_name in numeric_chart_cols:
+        series = pd.to_numeric(df[col_name], errors="coerce").dropna()
+        if series.empty:
+            continue
+        fig, ax = plt.subplots(figsize=(7.2, 3.6))
+        ax.hist(series, bins=18, edgecolor="white")
+        ax.set_title(f"Distribución de {col_name}")
+        ax.set_xlabel(str(col_name))
+        ax.set_ylabel("Frecuencia de registros")
+        fig.tight_layout()
+        buffer = io.BytesIO()
+        fig.savefig(buffer, format="png", dpi=150)
+        plt.close(fig)
+        buffer.seek(0)
+        chart_buffers.append((f"Distribución de {col_name}", buffer))
+    categorical_cols = [col for col in df.columns if df[col].dtype == "object" or str(df[col].dtype) == "category"]
+    if categorical_cols:
+        cat_col = categorical_cols[0]
+        counts = df[cat_col].astype(str).value_counts().head(10)
+        if not counts.empty:
+            fig, ax = plt.subplots(figsize=(7.2, 3.6))
+            counts.sort_values().plot(kind="barh", ax=ax)
+            ax.set_title(f"Frecuencia por {cat_col} (Top 10)")
+            ax.set_xlabel("Cantidad de registros")
+            ax.set_ylabel(str(cat_col))
+            fig.tight_layout()
+            buffer = io.BytesIO()
+            fig.savefig(buffer, format="png", dpi=150)
+            plt.close(fig)
+            buffer.seek(0)
+            chart_buffers.append((f"Distribución categórica: {cat_col}", buffer))
+    if chart_buffers:
+        for chart_title, chart_buffer in chart_buffers:
+            doc.add_heading(chart_title, level=2)
+            doc.add_picture(chart_buffer, width=Inches(6.2))
+            doc.add_paragraph("Interpretación: observar la concentración, dispersión o frecuencia de los registros para identificar patrones, diferencias y posibles áreas de revisión.")
+    else:
+        doc.add_paragraph("No se pudieron construir gráficos con las variables disponibles en esta base.")
+
+    doc.add_heading("8. Calidad y limitaciones de la información", level=1)
     doc.add_paragraph(f"La base contiene {len(df):,} registros y {len(df.columns)} columnas. Se encontraron {int(df.isna().sum().sum()):,} celdas vacías.")
     numeric = df.select_dtypes(include="number")
     if not numeric.empty:
@@ -317,6 +361,58 @@ if pregunta_chat:
     respuesta_chat = responder_duda(pregunta_chat, df=df, metrics=metrics, rol=rol)
     st.session_state.chat_dudas.append({"role":"assistant","content":respuesta_chat})
     st.rerun()
+
+st.divider()
+st.header("🎯 5. Trivia gerencial: evalúa tu toma de decisiones")
+st.write("Responde cinco situaciones empresariales. Al finalizar, el simulador estimará tu fortaleza gerencial predominante y tu nivel de desempeño según las respuestas.")
+TRIVIA = [
+    {"q":"La empresa presenta un margen bruto bajo. ¿Qué decisión tomarías primero?","choices":["Aplicar descuentos generales para vender más","Desglosar costos y rentabilidad por producto y revisar costos críticos","Aumentar publicidad sin analizar costos"],"correct":1,"area":"Finanzas"},
+    {"q":"La satisfacción del cliente está disminuyendo. ¿Cuál es la mejor respuesta inicial?","Aplicar un descuento masivo","Ignorar comentarios aislados","Analizar quejas recurrentes y corregir causas del servicio"],"correct":2,"area":"Experiencia del cliente"},
+    {"q":"El 80% de las ventas depende de un solo canal. ¿Qué harías?","Probar canales alternativos con presupuesto piloto y medir conversión","Abandonar inmediatamente el canal principal","Invertir todo el presupuesto en el canal dominante"],"correct":0,"area":"Marketing y estrategia"},
+    {"q":"Se presentan demoras repetidas en la operación. ¿Cómo actuarías?","Pedir al equipo que trabaje más rápido sin revisar el proceso","Mapear el proceso, ubicar cuellos de botella y medir tiempos","Cambiar todo el personal de inmediato"],"correct":1,"area":"Operaciones"},
+    {"q":"Un equipo no alcanza sus metas y muestra desmotivación. ¿Qué priorizarías?","Sancionar al equipo sin investigar","Aumentar metas para presionar","Escuchar al equipo, identificar brechas y acordar capacitación y seguimiento"],"correct":2,"area":"Liderazgo y talento humano"}
+]
+with st.form("trivia_gerencial_form"):
+    trivia_answers = []
+    for idx, item in enumerate(TRIVIA):
+        st.markdown(f"**Pregunta {idx+1}.** {item['q']}")
+        trivia_answers.append(st.radio(f"Respuesta {idx+1}", item["choices"], key=f"trivia_ans_{idx}", index=None))
+    trivia_submit = st.form_submit_button("Evaluar mi desempeño")
+if trivia_submit:
+    if any(answer is None for answer in trivia_answers):
+        st.warning("Responde todas las preguntas para obtener tu evaluación.")
+    else:
+        points = sum(answer == item["choices"][item["correct"]] for answer, item in zip(trivia_answers, TRIVIA))
+        percent = points * 20
+        area_points = {}
+        for answer, item in zip(trivia_answers, TRIVIA):
+            if answer == item["choices"][item["correct"]]:
+                area_points[item["area"]] = area_points.get(item["area"], 0) + 1
+        profile_map = {
+            "Finanzas":"Perfil predominante: Analista financiero",
+            "Experiencia del cliente":"Perfil predominante: Gestor de experiencia y clientes",
+            "Marketing y estrategia":"Perfil predominante: Estratega comercial y marketing",
+            "Operaciones":"Perfil predominante: Gestor de operaciones",
+            "Liderazgo y talento humano":"Perfil predominante: Líder de equipos y talento humano"
+        }
+        if area_points:
+            leading_area = max(area_points, key=area_points.get)
+            profile = profile_map[leading_area]
+        else:
+            profile = "Perfil en desarrollo: requiere fortalecer criterios de decisión gerencial"
+        if percent >= 80:
+            performance = "Desempeño alto"
+            interpretation = "Demuestra buen criterio para priorizar, analizar causas y decidir con orientación a resultados."
+        elif percent >= 60:
+            performance = "Desempeño medio"
+            interpretation = "Presenta fundamentos gerenciales; conviene fortalecer análisis de datos, evaluación de alternativas y seguimiento."
+        else:
+            performance = "Desempeño por fortalecer"
+            interpretation = "Se recomienda practicar decisiones basadas en evidencia, análisis de causas y evaluación de riesgos."
+        st.metric("Resultado de la trivia", f"{points}/5 · {percent}%")
+        st.subheader(profile)
+        st.info(f"**{performance}.** {interpretation}")
+        st.caption("La asignación de perfil y desempeño es una evaluación orientativa de esta trivia, no una certificación ni una evaluación laboral formal.")
 
 st.divider()
 st.caption("BUSINESS CHALLENGE AI · Herramienta académica de análisis y orientación de decisiones empresariales. Las recomendaciones son estimaciones orientativas y no sustituyen la evaluación profesional.")
