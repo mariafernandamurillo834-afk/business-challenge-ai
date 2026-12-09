@@ -9,7 +9,7 @@ from docx.enum.section import WD_ORIENT
 from docx.shared import Inches, Pt, RGBColor
 from modules.kpi_engine import calculate_kpis, find_column, ALIASES, missing_requirements
 from modules.data_validation import validate_data
-from modules.quiz_engine import QUESTIONS, evaluate
+from modules.quiz_engine import SUPPORT_TOPICS, get_support
 from modules.ai_engine import generate_consultation
 from modules.sample_data import generate_demo
 from modules.report_generator import generate_word_report as report_doc, generate_excel_report as report_excel
@@ -168,33 +168,14 @@ if (uploaded or demo_selected) and st.session_state.get("run_analysis",False):
      st.download_button("⬇️ Descargar Analisis_Empresarial.xlsx",data=excel_data,file_name="Analisis_Empresarial.xlsx",mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",type="primary",key="download_excel_report")
 
   with tabs[5]:
-   st.subheader("Trivia empresarial y perfil de competencias")
-   participant=st.text_input("Nombre del participante",key="participant_name")
-   with st.form("quiz_form"):
-    answers={}
-    for i,item in enumerate(QUESTIONS):
-     st.markdown(f"**Caso {i+1} · {item['area']} · {item['difficulty']}**\n\n{item['q']}")
-     answers[i]=st.radio(f"Selecciona una respuesta · {i+1}",item["opts"],index=None,key=f"quiz_{i}")
-    submitted=st.form_submit_button("Calcular perfil y desempeño")
-   if submitted:
-    if any(v is None for v in answers.values()):st.error("Responde todos los casos para obtener evaluación.")
-    else:
-     index_answers={i:next(j for j,opt in enumerate(item["opts"]) if opt==answers[i]) for i,item in enumerate(QUESTIONS)}
-     result=evaluate(index_answers)
-     st.metric("Puntaje",f"{result['score']}/{result['total']} · {result['percent']}%")
-     st.subheader(result["profile"]);st.info(result["description"])
-     st.write("Competencias destacadas: "+(", ".join(result["strengths"]) or "Aún no identificadas"))
-     st.write("Competencias a desarrollar: "+(", ".join(result["improvement_areas"]) or "Sin áreas en cero; profundizar para elevar nivel"))
-     st.write("Desempeño orientativo: "+("alto" if result["percent"]>=85 else "medio" if result["percent"]>=60 else "en desarrollo"))
-     st.subheader("Retroalimentación por pregunta")
-     for detail,item in zip(result["details"],QUESTIONS):
-      st.markdown(f"**{detail['area']} — {'Correcta' if detail['is_correct'] else 'Revisar'}**")
-      st.write(detail["explanation"])
-     quizdoc=Document();quizdoc.add_heading("Evaluación individual · BUSINESS CHALLENGE AI",0);quizdoc.add_paragraph(f"Participante: {participant or 'Sin nombre'}");quizdoc.add_paragraph(f"Resultado: {result['score']}/{result['total']} ({result['percent']}%)");quizdoc.add_heading(result["profile"],1);quizdoc.add_paragraph(result["description"]);quizdoc.add_paragraph("Competencias fuertes: "+", ".join(result["strengths"]));quizdoc.add_paragraph("Áreas de mejora: "+", ".join(result["improvement_areas"]))
-     for detail in result["details"]:
-      quizdoc.add_heading(detail["area"],2);quizdoc.add_paragraph(detail["question"]);quizdoc.add_paragraph("Correcta: "+str(detail["is_correct"]));quizdoc.add_paragraph(detail["explanation"])
-     qout=io.BytesIO();quizdoc.save(qout)
-     st.download_button("Descargar evaluación individual Word",qout.getvalue(),"Evaluacion_Competencias.docx","application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+   st.subheader("Centro de apoyo empresarial")
+   st.write("Este espacio está diseñado para acompañarte y fortalecer tus conocimientos. No es un examen, no hace preguntas ni califica tu desempeño.")
+   topic=st.selectbox("¿Sobre qué área te gustaría recibir orientación?",list(SUPPORT_TOPICS.keys()),key="support_topic")
+   st.markdown("### Guía práctica")
+   st.info(get_support(topic))
+   st.markdown("### ¿Cómo aprovechar esta orientación?")
+   st.markdown("- Relaciona la guía con la situación real de tu empresa.\n- Usa los indicadores que tengas disponibles; no asumas valores que no están en tus datos.\n- Si necesitas tomar una decisión, valida los supuestos y revisa el resultado en un periodo comparable.")
+   st.caption("Contenido de apoyo educativo. No es una evaluación individual ni sustituye el análisis contextual de la empresa.")
   with tabs[6]:
    st.subheader("Consultor analítico basado en reglas")
    st.write("Interpreta los KPI calculados localmente con reglas deterministas; no realiza llamadas externas ni completa datos faltantes.")
