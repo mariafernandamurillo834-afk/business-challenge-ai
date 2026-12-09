@@ -119,7 +119,9 @@ if (uploaded or demo_selected) and st.session_state.get("run_analysis",False):
     with st.expander(area,expanded=(area=="Finanzas")):
      available=[key for key in keys if k.get(key) is not None]
      if available:
-      st.write({key:k[key] for key in available})
+      labels={"revenue":"Ingresos (COP)","cost":"Costos (COP)","profit":"Utilidad (COP)","margin_pct":"Margen (%)","cashflow":"Flujo de caja","break_even":"Punto de equilibrio","debt_ratio_pct":"Razón de deuda (%)","customers":"Clientes","avg_ticket":"Ticket promedio","units":"Unidades","growth_pct":"Variación (%)","conversion_pct":"Conversión (%)","marketing_cost":"Costo de marketing","cac":"Costo de adquisición (CAC)","employees_avg":"Empleados","absenteeism_pct":"Ausentismo (%)","turnover_pct":"Rotación (%)","productivity_per_employee":"Productividad por empleado","performance_mean":"Desempeño promedio","satisfaction_mean":"Satisfacción promedio"}
+      metrics=pd.DataFrame([{"Indicador":labels.get(key,key.replace("_"," ").title()),"Resultado":k[key]} for key in available])
+      st.dataframe(metrics,hide_index=True,use_container_width=True)
      else:
       st.info("No se calculan indicadores en esta área: faltan variables requeridas. Consulte la lista de campos que serían necesarios.")
    st.subheader("Resultados comerciales por segmento (cuando los campos existen)")
