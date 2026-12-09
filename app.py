@@ -160,6 +160,17 @@ def construir_informe_word(df, archivo_nombre, rol, metrics, decision, hallazgos
     run.font.color.rgb = RGBColor(36, 59, 83)
     doc.add_paragraph("Razonamiento: la decisión prioriza el hallazgo de mayor relevancia identificado en los datos disponibles. Debe contrastarse con el contexto operativo y estratégico real de la organización.")
 
+    doc.add_heading("RECOMENDACIÓN PARA ESTE ANÁLISIS", level=1)
+    recomendacion_puntual = "Se recomienda a la empresa: " + decision
+    if acciones:
+        recomendacion_puntual += " Como primer paso concreto, " + acciones[0].rstrip(".") + "."
+    if kpis:
+        recomendacion_puntual += " El avance debe revisarse mediante el indicador: " + str(kpis[0]) + "."
+    rec_paragraph = doc.add_paragraph()
+    rec_run = rec_paragraph.add_run(recomendacion_puntual)
+    rec_run.bold = True
+    rec_run.font.color.rgb = RGBColor(36, 59, 83)
+
     doc.add_heading("4. Recomendaciones de mejora y plan de acción", level=1)
     for idx, action in enumerate(acciones, start=1):
         doc.add_heading(f"Recomendación {idx}", level=2)
