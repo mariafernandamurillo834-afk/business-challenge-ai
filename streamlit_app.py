@@ -109,8 +109,13 @@ if (uploaded or demo_selected) and st.session_state.get("run_analysis",False):
    excel=io.BytesIO()
    with pd.ExcelWriter(excel,engine="openpyxl") as writer:df.to_excel(writer,index=False,sheet_name="Datos procesados")
    st.download_button("Descargar base completa (Excel)",excel.getvalue(),"base_procesada.xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-   st.subheader("Indicadores y variables reconocidas")
-   st.json(k["columns"])
+   st.subheader("Campos reconocidos automáticamente")
+   column_labels={"revenue":"Ingresos / ventas","cost":"Costos","profit":"Utilidad","units":"Unidades","price":"Precio unitario","customer":"Tipo de cliente","satisfaction":"Satisfacción","date":"Fecha","product":"Producto / servicio","region":"Ciudad / región","channel":"Canal de venta","seller":"Vendedor","employees":"Empleados","marketing_cost":"Costo de marketing"}
+   recognized=[{"Indicador / campo":column_labels.get(key,key.replace("_"," ").capitalize()),"Columna detectada en el archivo":value} for key,value in k.get("columns",{}).items() if value]
+   if recognized:
+    st.dataframe(pd.DataFrame(recognized),hide_index=True,use_container_width=True)
+   else:
+    st.info("No se reconocieron automáticamente columnas estándar. Puedes revisar los nombres de las variables en la tabla de datos.")
   with tabs[2]:
    st.subheader("Diagnóstico por áreas · solo métricas con campos disponibles")
    areas={"Finanzas":["revenue","cost","profit","margin_pct","cashflow","break_even","debt_ratio_pct"],"Comercial":["customers","avg_ticket","units","growth_pct","conversion_pct"],"Marketing":["marketing_cost","cac"],"Operaciones":["units","cost"],"Talento humano":["employees_avg","absenteeism_pct","turnover_pct","productivity_per_employee","performance_mean"],"Experiencia cliente":["satisfaction_mean"]}
