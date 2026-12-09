@@ -43,7 +43,11 @@ if uploaded or demo_selected:
    df=pd.read_csv(uploaded,encoding="utf-8-sig") if uploaded.name.lower().endswith(".csv") else pd.read_excel(uploaded)
   else:
    source_name=f"BASE SINTÉTICA DE DEMOSTRACIÓN · {sector} · {demo_rows:,} registros"
-   df=generate_demo(sector,rows=demo_rows)
+   demo_data_signature=f"{sector}|{demo_rows}"
+   if st.session_state.get("demo_data_signature")!=demo_data_signature:
+    st.session_state["demo_df"]=generate_demo(sector,rows=demo_rows)
+    st.session_state["demo_data_signature"]=demo_data_signature
+   df=st.session_state["demo_df"]
    st.warning("Esta base es sintética; no representa respuestas ni registros reales.")
   st.success(f"Fuente activa: {source_name} | {len(df):,} filas × {len(df.columns)} columnas")
   k=calculate_kpis(df);issues=validate_data(df)
