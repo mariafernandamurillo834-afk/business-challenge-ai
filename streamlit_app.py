@@ -204,9 +204,27 @@ if (uploaded or demo_selected) and st.session_state.get("run_analysis",False):
      st.download_button("⬇️ Descargar Analisis_Empresarial.xlsx",data=excel_data,file_name="Analisis_Empresarial.xlsx",mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",type="primary",key="download_excel_report")
 
   with tabs[5]:
-   st.subheader("Consultor analítico basado en reglas")
-   st.write("Interpreta los KPI calculados localmente con reglas deterministas; no realiza llamadas externas ni completa datos faltantes.")
-   if st.button("Generar diagnóstico analítico",type="primary",key="generate_local_consult"):
+   st.subheader("Consultor analítico y chat sobre tu archivo")
+   st.markdown("Puedes hacer preguntas puntuales sobre la base cargada. Las respuestas se generan con IA y deben apoyarse en los datos de la fuente.")
+   api_key=st.secrets.get("OPENAI_API_KEY","")
+   if not api_key:
+    st.warning("Para activar el chat, configura OPENAI_API_KEY en Streamlit Cloud → Manage app → Settings → Secrets. El uso de la API puede generar cargos según tu cuenta y modelo.")
+   question=st.text_area("Pregunta sobre el archivo",placeholder="Ej.: ¿Cuántos incidentes críticos siguen pendientes de remediación?",height=100,key="file_question")
+   if st.button("Responder sobre el archivo",type="primary",key="answer_file_question",disabled=not bool(api_key and question.strip())):
+    try:
+     with st.spinner("Analizando la pregunta y la información del archivo…"):
+      st.session_state["file_question_answer"]=answer_file_question(df,question,company,sector,period,api_key=api_key)
+      st.session_state["file_question_prompt"]=question
+    except Exception as qa_exc:
+     st.error(f"No fue posible responder. Revisa la API key, los créditos y la conexión. Detalle: {qa_exc}")
+   if st.session_state.get("file_question_answer"):
+    st.markdown("#### Respuesta")
+    st.markdown(st.session_state["file_question_answer"])
+    st.caption("Respuesta generada con IA a partir del contexto de la fuente cargada. Verifica cifras relevantes antes de tomar decisiones.")
+   st.divider()
+   st.subheader("Diagnóstico analítico local")
+   st.write("Este análisis adicional usa reglas deterministas de Python, sin llamadas externas.")
+   if st.button("Generar diagnóstico analítico",type="secondary",key="generate_local_consult"):
     st.session_state["ai_consultation"]=generate_consultation(k,company,sector,period,df=df)
    if st.session_state.get("ai_consultation"):
     st.markdown(st.session_state["ai_consultation"])
