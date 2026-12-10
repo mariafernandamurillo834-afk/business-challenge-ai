@@ -76,6 +76,42 @@ def _recommendations(df,k):
     rec.append(("Definir una línea base y revisar el resultado de las acciones en el siguiente periodo comparable.","Media","Medir la efectividad de las decisiones"))
     return rec[:5]
 
+def _decision_guidance(df,k):
+    """Decisiones gerenciales sugeridas y vinculadas a métricas observadas."""
+    decisions=[]
+    def add(evidence,decision,priority="Media"):
+        decisions.append((evidence,decision,priority))
+    margin=k.get("margin_pct")
+    if margin is not None:
+        if margin<0:add(f"Margen observado negativo ({margin:.2f}%).","Evaluar un plan inmediato de revisión de costos, precios y mezcla de productos/servicios antes de ampliar operaciones.","Alta")
+        elif margin<25:add(f"Margen observado de {margin:.2f}%, por debajo del umbral orientativo usado en el informe.","Analizar rentabilidad por producto, canal o segmento disponible y priorizar medidas sobre los segmentos de menor contribución.","Alta")
+        else:add(f"Margen observado de {margin:.2f}%.","Mantener seguimiento del margen por periodo y segmento; validar que el resultado se sostenga antes de aumentar inversión.","Media")
+    growth=k.get("growth_pct")
+    if growth is not None and growth<0:add(f"Variación de ingresos observada negativa ({growth:.2f}%).","Identificar los periodos, productos o canales que explican la caída y definir un plan de recuperación focalizado.","Alta")
+    elif growth is not None and growth>0:add(f"Variación de ingresos observada positiva ({growth:.2f}%).","Evaluar qué segmentos contribuyen al crecimiento y asignar recursos gradualmente a los que también mantienen rentabilidad.","Media")
+    satisfaction=k.get("satisfaction_mean")
+    if satisfaction is not None and satisfaction<3.5:add(f"Satisfacción promedio {satisfaction:.2f} en la escala disponible.","Priorizar la revisión de la experiencia en los segmentos con menor satisfacción y validar las causas con clientes.","Alta")
+    elif satisfaction is not None:add(f"Satisfacción promedio {satisfaction:.2f} en la escala disponible.","Sostener las prácticas que acompañan la satisfacción y monitorear cambios por segmento.","Media")
+    missing=int(df.isna().sum().sum())
+    if missing:add(f"{missing:,} celdas vacías en la fuente.","Antes de decisiones de alto impacto, completar o documentar los campos faltantes que afectan los indicadores.","Alta")
+    duplicates=int(df.duplicated().sum())
+    if duplicates:add(f"{duplicates:,} filas duplicadas exactas.","Validar duplicados con la clave de negocio y depurar solo después de confirmar que son registros repetidos.","Alta")
+    # Reglas de ciberseguridad activadas solo si los campos y categorías existen.
+    norm=lambda x: str(x).lower().replace("á","a").replace("é","e").replace("í","i").replace("ó","o").replace("ú","u").replace("_"," ").strip()
+    sevcol=next((col for col in df.columns if norm(col) in ("severidad","nivel de severidad","severity")),None)
+    statuscol=next((col for col in df.columns if norm(col) in ("estado remediacion","estado de remediacion","estado","remediation status")),None)
+    if sevcol:
+        severity=df[sevcol].astype(str).map(norm)
+        high=int(severity.isin(["critica","critical","alta","high"]).sum())
+        if high:add(f"{high:,} incidentes clasificados como críticos/altos en la columna «{sevcol}».","Priorizar triage y asignación de responsables a incidentes severos; revisar estado y antigüedad antes de establecer fechas comprometidas.","Alta")
+    if statuscol:
+        status=df[statuscol].astype(str).map(norm)
+        pending=int(status.isin(["pendiente","pendiente de parche","en investigacion","open","unresolved"]).sum())
+        if pending:add(f"{pending:,} registros con estado pendiente o en investigación en «{statuscol}».","Establecer seguimiento operativo de pendientes, responsables y fechas de remediación; medir evolución contra la línea base.","Alta")
+    if not decisions:
+        add("Las variables presentes no activaron reglas de decisión específicas.","Revisar los indicadores descriptivos y definir objetivos y línea base con responsables de la empresa antes de elegir una intervención.","Media")
+    return decisions[:6]
+
 def _charts(df):
     charts=[]
     datecol=None
@@ -198,6 +234,13 @@ def generate_word_report(df,name,company,sector,period,k,validation=None,ai_anal
         cells=t.add_row().cells
         vals=[action,owners[i%len(owners)],priority,"30 días" if priority=="Alta" else "60 días", "KPI fuente asociado; comparar con línea base"]
         for j,x in enumerate(vals):cells[j].text=x
+    doc.add_heading("7. Decisiones que puede evaluar la empresa",1)
+    doc.add_paragraph("Las siguientes opciones se derivan de los indicadores y hallazgos observados. Son alternativas para evaluación gerencial, no decisiones automáticas ni garantía de resultados.")
+    decisions=_decision_guidance(df,k)
+    dt=doc.add_table(rows=1,cols=3);dt.style="Light Shading Accent 1"
+    for j,label in enumerate(["Evidencia del archivo","Decisión sugerida para evaluar","Prioridad"]):dt.rows[0].cells[j].text=label
+    for evidence,decision,priority in decisions:
+        cells=dt.add_row().cells;cells[0].text=evidence;cells[1].text=decision;cells[2].text=priority
     # Ajuste tipográfico compacto y contraste de encabezados de tablas.
     for table in doc.tables:
         for rowi,row in enumerate(table.rows):
@@ -245,6 +288,10 @@ def generate_excel_report(df,name,company,sector,period,k):
         cr.append([item,rec[0],rec[1],rec[2]])
     cr.freeze_panes="A2";cr.auto_filter.ref=cr.dimensions
     for col,width in {"A":55,"B":65,"C":16,"D":45}.items():cr.column_dimensions[col].width=width
+    decisionws=wb.create_sheet("Decisiones sugeridas");decisionws.append(["Evidencia calculada / hallazgo","Decisión que la empresa puede evaluar","Prioridad"])
+    for evidence,decision,priority in _decision_guidance(df,k):decisionws.append([evidence,decision,priority])
+    decisionws.freeze_panes="A2";decisionws.auto_filter.ref=decisionws.dimensions
+    for col,width in {"A":58,"B":78,"C":16}.items():decisionws.column_dimensions[col].width=width
     plan=wb.create_sheet("Plan de acción");plan.append(["Acción","Responsable","Prioridad","Plazo","KPI seguimiento"])
     owners=["Analítica / área responsable","Finanzas / Control de gestión","Líder de área"]
     for i,(action,priority,benefit) in enumerate(recs):
@@ -260,7 +307,7 @@ def generate_excel_report(df,name,company,sector,period,k):
         for row in ws.iter_rows(min_row=2,max_row=ws.max_row):
             for cell in row:
                 if cell.column==2 and isinstance(cell.value,(int,float)):cell.number_format="#,##0.00"
-    for ws in [ind,cr,plan]:
+    for ws in [ind,cr,plan,decisionws]:
         for cell in ws[1]:cell.font=Font(bold=True,color="FFFFFF");cell.fill=PatternFill("solid",fgColor=BLUE)
     for cell in dataws[1]:cell.font=Font(bold=True,color="FFFFFF");cell.fill=PatternFill("solid",fgColor=NAVY)
     out=io.BytesIO();wb.save(out);data=out.getvalue()
