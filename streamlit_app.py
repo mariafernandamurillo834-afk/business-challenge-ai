@@ -156,7 +156,37 @@ if (uploaded or demo_selected) and st.session_state.get("run_analysis",False):
     margin_proj=profit_proj/revenue_proj*100 if revenue_proj else None
     c4,c5,c6=st.columns(3);c4.metric("Ingresos proyectados",cop(revenue_proj));c5.metric("Resultado proyectado",cop(profit_proj));c6.metric("Margen proyectado",pct(margin_proj),delta=(margin_proj-k["margin_pct"]) if k["margin_pct"] is not None and margin_proj is not None else None)
     st.caption("Modelo simplificado: precio y volumen modifican ingresos; costos cambian con el volumen y el supuesto porcentual. No es pronóstico de demanda.")
-   else:st.info("Para simular, la base necesita columnas reconocibles de ingresos y costos totales. No se inventa una línea base.")
+   elif {"Severidad","Puntuacion_CVSS","Estado_Remediacion","Tiempo_Respuesta_Min","Vector_Ataque"}.issubset(set(df.columns)):
+    st.subheader("Simulador de gestión de incidentes de ciberseguridad")
+    st.write("Línea base calculada sobre los eventos cargados. Ajusta supuestos para explorar escenarios; son estimaciones hipotéticas, no predicciones.")
+    sev=df["Severidad"].astype(str).str.strip().str.lower();state=df["Estado_Remediacion"].astype(str).str.strip().str.lower()
+    response=pd.to_numeric(df["Tiempo_Respuesta_Min"],errors="coerce");cvss=pd.to_numeric(df["Puntuacion_CVSS"],errors="coerce")
+    critical_high=int(sev.isin(["crítica","critica","alta"]).sum());avg_response=float(response.mean()) if response.notna().any() else None
+    avg_cvss=float(cvss.mean()) if cvss.notna().any() else None;closed=int(state.isin(["resuelto","mitigado"]).sum())
+    closure_pct=closed/len(df)*100 if len(df) else 0;pending=int(state.isin(["pendiente de parche","en investigación"]).sum())
+    vectors=df["Vector_Ataque"].astype(str).str.strip().value_counts();top_vector=vectors.index[0] if not vectors.empty else "No disponible"
+    b=st.columns(4);b[0].metric("Incidentes críticos/altos",f"{critical_high:,}",f"{critical_high/len(df)*100:.1f}% del total" if len(df) else None)
+    b[1].metric("CVSS promedio",f"{avg_cvss:.2f}" if avg_cvss is not None else "No disponible")
+    b[2].metric("Tiempo respuesta promedio",f"{avg_response:.1f} min" if avg_response is not None else "No disponible")
+    b[3].metric("Resueltos o mitigados",f"{closure_pct:.1f}%")
+    st.caption(f"Vector más frecuente: {top_vector} ({int(vectors.iloc[0]) if not vectors.empty else 0} eventos). En investigación o pendientes de parche: {pending}.")
+    s1,s2,s3=st.columns(3)
+    reduction=s1.slider("Supuesto: reducción de eventos críticos/altos (%)",0,50,10,5,key="cyber_incident_reduction")
+    response_improve=s2.slider("Supuesto: reducción del tiempo de respuesta (%)",0,60,20,5,key="cyber_response_improve")
+    remediation_improve=s3.slider("Supuesto: mejora de remediación (puntos porcentuales)",0,30,10,5,key="cyber_remediation_improve")
+    projected_incidents=max(0,round(critical_high*(1-reduction/100)));projected_response=avg_response*(1-response_improve/100) if avg_response is not None else None
+    projected_closure=min(100,closure_pct+remediation_improve);r=st.columns(3)
+    r[0].metric("Incidentes proyectados",f"{projected_incidents:,}",delta=f"{projected_incidents-critical_high:+,} vs base",delta_color="inverse")
+    r[1].metric("Tiempo respuesta proyectado",f"{projected_response:.1f} min" if projected_response is not None else "No disponible",delta=f"{projected_response-avg_response:.1f} min" if projected_response is not None and avg_response is not None else None,delta_color="inverse")
+    r[2].metric("Remediación proyectada",f"{projected_closure:.1f}%",delta=f"+{projected_closure-closure_pct:.1f} pp")
+    st.markdown("#### Orientación para la decisión")
+    if reduction>=20 and response_improve>=20 and remediation_improve>=10:
+     st.success("Escenario de intervención intensiva: coordinar prevención, respuesta SOC y remediación. Validar recursos y capacidad antes de adoptar el plan.")
+    elif reduction>0 or response_improve>0 or remediation_improve>0:
+     st.info(f"Escenario gradual: priorizar acciones sobre el vector más frecuente ({top_vector}), reducir tiempos de respuesta y dar seguimiento a pendientes. Medir el efecto real antes de ampliar.")
+    else:st.warning("Escenario sin cambios: las métricas permanecen en la línea base.")
+    st.caption("Los cambios son supuestos aritméticos elegidos por el usuario; no implican causalidad aprendida. La base no incluye costos ni pérdidas económicas, por lo que no se calculan.")
+   else:st.info("El simulador no reconoce columnas suficientes para el tipo de escenario financiero o de ciberseguridad.");
   with tabs[4]:
    st.subheader("Informes ejecutivos listos para descargar")
    st.caption("Los documentos se generan automáticamente al cargar y analizar la fuente.")
