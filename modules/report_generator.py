@@ -112,6 +112,35 @@ def _decision_guidance(df,k):
         add("Las variables presentes no activaron reglas de decisión específicas.","Revisar los indicadores descriptivos y definir objetivos y línea base con responsables de la empresa antes de elegir una intervención.","Media")
     return decisions[:6]
 
+def _swot_matrix(df,k):
+    strengths=[];weaknesses=[];opportunities=[];threats=[]
+    margin=k.get("margin_pct");growth=k.get("growth_pct");satisfaction=k.get("satisfaction_mean")
+    if margin is not None:
+        if margin>=25:strengths.append(f"Margen observado de {margin:.2f}% (umbral orientativo).")
+        elif margin>=0:weaknesses.append(f"Margen de {margin:.2f}%: revisar rentabilidad por segmento.")
+        else:weaknesses.append(f"Margen negativo de {margin:.2f}%; el resultado requiere revisión de costos e ingresos.")
+    if growth is not None:
+        if growth>0:strengths.append(f"Variación positiva de ingresos: {growth:.2f}% en periodo comparado.")
+        elif growth<0:weaknesses.append(f"Variación negativa de ingresos: {growth:.2f}% en periodo comparado.")
+    if satisfaction is not None:
+        if satisfaction>=3.5:strengths.append(f"Satisfacción media registrada: {satisfaction:.2f}.")
+        else:weaknesses.append(f"Satisfacción media de {satisfaction:.2f}; revisar experiencia por segmento.")
+    missing=int(df.isna().sum().sum());dups=int(df.duplicated().sum())
+    if missing:weaknesses.append(f"{missing:,} celdas vacías pueden limitar el análisis.")
+    if dups:weaknesses.append(f"{dups:,} filas idénticas requieren validación.")
+    cats=[col for col in df.columns if (pd.api.types.is_object_dtype(df[col]) or isinstance(df[col].dtype,pd.CategoricalDtype)) and 1<df[col].nunique(dropna=True)<=20]
+    if cats:
+        col=cats[0];freq=df[col].fillna("Sin dato").astype(str).value_counts()
+        opportunities.append(f"Segmentación disponible por «{col}»: comparar categorías para focalizar recursos.")
+        if len(freq)>1 and freq.iloc[0]/max(1,len(df))>.5:threats.append(f"Concentración de registros en «{freq.index[0]}» ({freq.iloc[0]/len(df)*100:.1f}%) para «{col}»; verificar dependencia de segmento.")
+    if growth is not None and growth>0:opportunities.append("Evaluar expansión gradual en segmentos que contribuyan al crecimiento, verificando rentabilidad.")
+    if margin is not None and margin>=25:opportunities.append("Considerar reinversión selectiva si se confirma la sostenibilidad del margen.")
+    if not opportunities:opportunities.append("Oportunidad por validar con datos de mercado, clientes o metas estratégicas.")
+    if not threats:threats.append("Amenazas externas no identificables en esta fuente; contrastar competencia, mercado y regulación.")
+    if not strengths:strengths.append("No se identificaron fortalezas cuantificables con los KPI disponibles.")
+    if not weaknesses:weaknesses.append("No se identificaron debilidades cuantificables con los campos actuales.")
+    return {"Fortalezas":strengths[:4],"Debilidades":weaknesses[:4],"Oportunidades":opportunities[:4],"Amenazas":threats[:4]}
+
 def _charts(df):
     charts=[]
     datecol=None
@@ -234,8 +263,18 @@ def generate_word_report(df,name,company,sector,period,k,validation=None,ai_anal
         cells=t.add_row().cells
         vals=[action,owners[i%len(owners)],priority,"30 días" if priority=="Alta" else "60 días", "KPI fuente asociado; comparar con línea base"]
         for j,x in enumerate(vals):cells[j].text=x
-    doc.add_heading("7. Decisiones que puede evaluar la empresa",1)
-    doc.add_paragraph("Las siguientes opciones se derivan de los indicadores y hallazgos observados. Son alternativas para evaluación gerencial, no decisiones automáticas ni garantía de resultados.")
+    doc.add_heading("7. Matriz FODA y decisiones estratégicas",1)
+    doc.add_paragraph("La matriz se basa en los indicadores y patrones de la fuente. Las oportunidades y amenazas externas no presentes en el archivo se señalan como hipótesis por validar.")
+    swot=_swot_matrix(df,k)
+    foda=doc.add_table(rows=2,cols=2);foda.style="Table Grid"
+    quadrants=[("FORTALEZAS",swot["Fortalezas"],"E2F0D9"),("OPORTUNIDADES",swot["Oportunidades"],"DDEBF7"),("DEBILIDADES",swot["Debilidades"],"FCE4D6"),("AMENAZAS",swot["Amenazas"],"FFF2CC")]
+    for idx,(title,items,color) in enumerate(quadrants):
+        cell=foda.cell(idx//2,idx%2);cell.text=title
+        tcPr=cell._tc.get_or_add_tcPr();shd=OxmlElement("w:shd");shd.set(qn("w:fill"),color);tcPr.append(shd)
+        for item in items:
+            p=cell.add_paragraph(style="List Bullet");p.add_run(item)
+    doc.add_heading("Decisiones derivadas de la matriz",2)
+    doc.add_paragraph("Evaluar las siguientes decisiones según la evidencia, prioridades y contexto de la organización:")
     decisions=_decision_guidance(df,k)
     dt=doc.add_table(rows=1,cols=3);dt.style="Light Shading Accent 1"
     for j,label in enumerate(["Evidencia del archivo","Decisión sugerida para evaluar","Prioridad"]):dt.rows[0].cells[j].text=label
@@ -288,6 +327,13 @@ def generate_excel_report(df,name,company,sector,period,k):
         cr.append([item,rec[0],rec[1],rec[2]])
     cr.freeze_panes="A2";cr.auto_filter.ref=cr.dimensions
     for col,width in {"A":55,"B":65,"C":16,"D":45}.items():cr.column_dimensions[col].width=width
+    swotws=wb.create_sheet("Matriz FODA");swotws.append(["Cuadrante FODA","Factor / hallazgo","Base o nota"])
+    swot=_swot_matrix(df,k)
+    notes={"Fortalezas":"Factor interno respaldado por indicador","Debilidades":"Factor interno respaldado por indicador o calidad de datos","Oportunidades":"Posibilidad inferida; validar","Amenazas":"Riesgo externo hipotético; validar"}
+    for quadrant,items in swot.items():
+        for item in items:swotws.append([quadrant,item,notes[quadrant]])
+    swotws.freeze_panes="A2";swotws.auto_filter.ref=swotws.dimensions
+    for col,width in {"A":22,"B":82,"C":65}.items():swotws.column_dimensions[col].width=width
     decisionws=wb.create_sheet("Decisiones sugeridas");decisionws.append(["Evidencia calculada / hallazgo","Decisión que la empresa puede evaluar","Prioridad"])
     for evidence,decision,priority in _decision_guidance(df,k):decisionws.append([evidence,decision,priority])
     decisionws.freeze_panes="A2";decisionws.auto_filter.ref=decisionws.dimensions
@@ -307,7 +353,7 @@ def generate_excel_report(df,name,company,sector,period,k):
         for row in ws.iter_rows(min_row=2,max_row=ws.max_row):
             for cell in row:
                 if cell.column==2 and isinstance(cell.value,(int,float)):cell.number_format="#,##0.00"
-    for ws in [ind,cr,plan,decisionws]:
+    for ws in [ind,cr,plan,decisionws,swotws]:
         for cell in ws[1]:cell.font=Font(bold=True,color="FFFFFF");cell.fill=PatternFill("solid",fgColor=BLUE)
     for cell in dataws[1]:cell.font=Font(bold=True,color="FFFFFF");cell.fill=PatternFill("solid",fgColor=NAVY)
     out=io.BytesIO();wb.save(out);data=out.getvalue()
