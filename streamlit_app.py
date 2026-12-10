@@ -10,6 +10,7 @@ from docx.shared import Inches, Pt, RGBColor
 from modules.kpi_engine import calculate_kpis, find_column, ALIASES, missing_requirements
 from modules.data_validation import validate_data
 from modules.ai_engine import generate_consultation
+from modules.file_qa import answer_file_question
 from modules.sample_data import generate_demo
 from modules.report_generator import generate_word_report as report_doc, generate_excel_report as report_excel
 
@@ -250,23 +251,20 @@ if (uploaded or demo_selected) and st.session_state.get("run_analysis",False):
      st.download_button("⬇️ Descargar Analisis_Empresarial.xlsx",data=excel_data,file_name="Analisis_Empresarial.xlsx",mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",type="primary",key="download_excel_report")
 
   with tabs[5]:
-   st.subheader("Consultor analítico y chat sobre tu archivo")
-   st.markdown("Puedes hacer preguntas puntuales sobre la base cargada. Las respuestas se generan con IA y deben apoyarse en los datos de la fuente.")
-   api_key=st.secrets.get("OPENAI_API_KEY","")
-   if not api_key:
-    st.warning("Para activar el chat, configura OPENAI_API_KEY en Streamlit Cloud → Manage app → Settings → Secrets. El uso de la API puede generar cargos según tu cuenta y modelo.")
-   question=st.text_area("Pregunta sobre el archivo",placeholder="Ej.: ¿Cuántos incidentes críticos siguen pendientes de remediación?",height=100,key="file_question")
-   if st.button("Responder sobre el archivo",type="primary",key="answer_file_question",disabled=not bool(api_key and question.strip())):
+   st.subheader("Consultor analítico sobre tu archivo · sin costo por consultas")
+   st.markdown("Haz preguntas puntuales sobre los datos cargados. El asistente calcula las respuestas localmente con Python; no usa API externa ni requiere clave.")
+   question=st.text_area("Pregunta sobre el archivo",placeholder="Ej.: ¿Cuántos registros tienen severidad crítica? ¿Cuál es el promedio de CVSS?",height=100,key="file_question")
+   if st.button("Responder sobre el archivo",type="primary",key="answer_file_question",disabled=not bool(question.strip())):
     try:
-     with st.spinner("Analizando la pregunta y la información del archivo…"):
-      st.session_state["file_question_answer"]=answer_file_question(df,question,company,sector,period,api_key=api_key)
+     with st.spinner("Calculando la respuesta a partir de los datos…"):
+      st.session_state["file_question_answer"]=answer_file_question(df,question,company,sector,period)
       st.session_state["file_question_prompt"]=question
     except Exception as qa_exc:
-     st.error(f"No fue posible responder. Revisa la API key, los créditos y la conexión. Detalle: {qa_exc}")
+     st.error(f"No fue posible procesar la pregunta. Detalle: {qa_exc}")
    if st.session_state.get("file_question_answer"):
     st.markdown("#### Respuesta")
     st.markdown(st.session_state["file_question_answer"])
-    st.caption("Respuesta generada con IA a partir del contexto de la fuente cargada. Verifica cifras relevantes antes de tomar decisiones.")
+    st.caption("Resultado calculado localmente sobre el archivo cargado. No implica uso de IA generativa externa.")
    st.divider()
    st.subheader("Diagnóstico analítico local")
    st.write("Este análisis adicional usa reglas deterministas de Python, sin llamadas externas.")
