@@ -8,14 +8,13 @@ Plataforma Streamlit para análisis empresarial basado en datos, indicadores, es
 - **Diagnóstico por áreas:** finanzas, comercial, marketing, operaciones, talento humano y experiencia del cliente; calcula métricas solo cuando están disponibles las columnas requeridas.
 - **Simulador:** sensibilidad de precio, volumen y costos sobre una línea base observada.
 - **Informes automáticos:** Word ejecutivo y Excel con dashboard, datos, indicadores, conclusiones/recomendaciones y plan de acción.
-- **Chat IA sobre el archivo:** responde preguntas puntuales fundamentadas en el contenido de la fuente cargada mediante OpenAI API (requiere configurar `OPENAI_API_KEY`; puede generar cargos según uso).\n- **Consultor analítico local:** interpretación determinista por reglas, sin llamadas externas.
-- **Trivia de competencias:** scoring formativo por área, retroalimentación y descarga individual Word.
+- **Chat local sobre el archivo:** responde preguntas puntuales mediante cálculos Python/pandas; no requiere API key ni genera cargos por consultas.
 
 ## Arquitectura
 - `app.py`: entrypoint Streamlit.
 - `streamlit_app.py`: interfaz y composición de vistas.
 - `modules/kpi_engine.py`: normalización de variables y cálculos.
-- `modules/ai_engine.py`: reglas deterministas para diagnóstico y recomendaciones.\n- `modules/file_qa.py`: chat de preguntas y respuestas sobre el dataset mediante OpenAI API.
+- `modules/file_qa.py`: asistente local de preguntas y respuestas sobre el dataset, sin servicios externos.
 - `modules/data_validation.py`: validación de calidad.
 - `modules/report_generator.py`: creación de DOCX y XLSX.
 
