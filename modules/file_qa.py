@@ -2,7 +2,7 @@
 import pandas as pd
 from openai import OpenAI
 
-def answer_file_question(df, question, company="Empresa analizada", sector="No especificado", period="No especificado", model="gpt-4o-mini"):
+def answer_file_question(df, question, company="Empresa analizada", sector="No especificado", period="No especificado", model="gpt-4o-mini", api_key=None):
     if not isinstance(df,pd.DataFrame) or df.empty:
         return "El archivo no contiene filas para analizar."
     q=(question or "").strip()
@@ -16,7 +16,7 @@ def answer_file_question(df, question, company="Empresa analizada", sector="No e
              ". Vista de registros (hasta 1200 filas; datos tal como están en la fuente):\n"+safe_df.to_csv(index=False))
     if len(context)>115000:
         context=context[:115000]+"\n[Contexto truncado por límite de tamaño; no inferir valores fuera del contenido visible.]"
-    client=OpenAI()
+    client=OpenAI(api_key=api_key)
     response=client.chat.completions.create(
         model=model,
         temperature=0.2,
