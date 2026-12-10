@@ -18,10 +18,13 @@ def answer_file_question(df, question, company="Empresa analizada", sector="No e
     normalized={col:_norm(col) for col in df.columns}
     qwords=set(q.split())
     scored=[]
+    aliases={"severidad":{"severidad","severity","critico","critica","alto","alta","riesgo"},"cvss":{"cvss","vulnerabilidad","puntuacion"},"estado remediacion":{"remediacion","remediado","resuelto","pendiente","parche"},"tiempo respuesta":{"respuesta","tiempo","minutos"},"vector ataque":{"vector","ataque"},"departamento":{"departamento","area","equipo"},"activo afectado":{"activo","sistema","servidor"},"control iso":{"control","iso","27001"}}
     for col,name in normalized.items():
         words=set(name.split())
         score=len(words&qwords)*3
         if name and name in q:score+=8
+        for key,alias_words in aliases.items():
+            if key in name:score+=len(alias_words&qwords)*2
         scored.append((score,col))
     scored.sort(key=lambda x:x[0],reverse=True)
     best_score,best_col=scored[0] if scored else (0,None)
@@ -58,7 +61,8 @@ def answer_file_question(df, question, company="Empresa analizada", sector="No e
         vals=df[col].dropna().astype(str).unique()
         for value in vals:
             v=_norm(value)
-            if len(v)>=3 and v in q:
+            q_expanded=q.replace("criticos","critico").replace("criticas","critica").replace("altos","alto").replace("altas","alta").replace("resueltos","resuelto").replace("resueltas","resuelta")
+            if len(v)>=3 and (v in q_expanded or v.replace("critica","critico") in q_expanded):
                 matches.append((col,value))
     if matches:
         mask=pd.Series(True,index=df.index)
